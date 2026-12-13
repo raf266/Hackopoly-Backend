@@ -1,0 +1,169 @@
+const crypto = require("crypto");
+const mongoose = require("mongoose");
+
+const playerStateSchema = new mongoose.Schema({
+    user: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        required: true,
+    },
+    turnOrder: {
+        type: Number,
+        required: true,
+    },
+    coins: {
+        type: Number,
+        default: 500,
+        min: 0,
+    },
+    cards: {
+        type: [String],
+        default: [],
+    },
+    position: {
+        type: Number,
+        default: 0,
+    },
+    skipNextTurn: {
+        type: Boolean,
+        default: false,
+    },
+    finalScore: {
+        type: Number,
+        default: 0,
+    },
+});
+
+const territoryStateSchema = new mongoose.Schema({
+    territoryId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Territory",
+        required: true,
+    },
+    owner: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null, // null = nobody owns it yet
+    },
+    // Ransomware card: frozen until the owner solves a recovery puzzle
+    frozen: {
+        type: Boolean,
+        default: false,
+    },
+    defenseLevel: {
+        type: Number,
+        default: 1,
+        min: 1,
+        max: 5,
+    },
+    protectedUntilRound: {
+        type: Number,
+        default: 0,
+    },
+});
+
+const gameRoomSchema = new mongoose.Schema(
+  {
+    host: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    code: {
+      type: String,
+      required: true,
+      unique: true,
+      uppercase: true,
+      trim: true,
+    },
+    status: {
+      type: String,
+      enum: ["waiting", "active", "finished"],
+      default: "waiting",
+    },
+    currentTurn: {
+      type: Number,
+      default: 0,
+    },
+    turnRolled: {
+      type: Boolean,
+      default: false,
+    },
+    lastRoll: {
+      type: Number,
+      default: null,
+    },
+    // The challenge currently open for a player (set on landing, read on flag submit).
+    // All fields null = no open challenge.
+    pendingChallenge: {
+      challengeId: { type: mongoose.Schema.Types.ObjectId, ref: "Challenge", default: null },
+      player: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      territoryIndex: { type: Number, default: null },
+      expiresAt: { type: Date, default: null },
+    },
+    round: {
+      type: Number,
+      default: 1,
+    },
+    maxRounds: {
+      type: Number,
+      default: 10,
+      min: [5, "maxRounds must be at least 5"],
+      max: [20, "maxRounds can be at most 20"],
+    },
+    flagSeed: {
+      type: String,
+      select: false,
+      default: () => crypto.randomBytes(16).toString("hex"),
+    },
+    players: {
+      type: [playerStateSchema],
+      validate: {
+        validator: (players) => players.length <= 6,
+        message: "A room can have at most 6 players",
+      },
+    },
+    territories: [territoryStateSchema],
+    eventLog: [
+      {
+        eventCode: {
+          type: String,
+          required: true,
+        },
+        player: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "User",
+        },
+        round: {
+          type: Number,
+          required: true,
+        },
+      },
+    ],
+    winners: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
+    startedAt: {
+      type: Date,
+    },
+    endedAt: {
+      type: Date,
+    },
+    description: {
+      type: String,
+      default: "",
+    },
+    name: {
+      type: String,
+      default: "",
+    },
+  },
+  { timestamps: true },
+);
+
+const GameRoom = mongoose.model("GameRoom", gameRoomSchema);
+
+module.exports = GameRoom;

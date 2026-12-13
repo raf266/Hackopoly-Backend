@@ -5,9 +5,10 @@ async function connectToDB(){ //connection to the database
         const connection = await mongoose.connect(process.env.MONGODB_URI)
         console.log(`Connected to Database: ${connection.connection.name}`);
     }
-    catch(error){
-        console.log("Error Occured",error)
-    }
+    catch (error) {
+    console.log("Error Occurred", error);
+    throw error;
+}
 }
 
 module.exports = connectToDB

@@ -1,0 +1,22 @@
+const STARTING_COINS = 500;
+
+const TOTAL_TERRITORIES = 10;
+
+const MIN_DEFENSE_LEVEL = 1;
+const MAX_DEFENSE_LEVEL = 5;
+const DEFENSE_VALUE_PER_LEVEL = 50;
+
+const TIE_BREAK_RULES = [
+  "highestAssetValue",
+  "mostRemainingCoins",
+  "suddenDeathCTF",
+];
+
+module.exports = {
+  STARTING_COINS,
+  TOTAL_TERRITORIES,
+  MIN_DEFENSE_LEVEL,
+  MAX_DEFENSE_LEVEL,
+  DEFENSE_VALUE_PER_LEVEL,
+  TIE_BREAK_RULES,
+};

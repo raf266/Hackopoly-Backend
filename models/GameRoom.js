@@ -7,13 +7,14 @@ const playerStateSchema = new mongoose.Schema({
         ref: "User",
         required: true,
     },
-    turnsOrder: {
+    turnOrder: {
         type: Number,
         required: true,
     },
     coins: {
         type: Number,
-        default: 0,
+        default: 500,
+        min: 0,
     },
     cards: {
         type: [String],
@@ -42,6 +43,12 @@ const territoryStateSchema = new mongoose.Schema({
     owner: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
+        default: null, // null = nobody owns it yet
+    },
+    // Ransomware card: frozen until the owner solves a recovery puzzle
+    frozen: {
+        type: Boolean,
+        default: false,
     },
     defenseLevel: {
         type: Number,
@@ -78,6 +85,14 @@ const gameRoomSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    turnRolled: {
+      type: Boolean,
+      default: false,
+    },
+    lastRoll: {
+      type: Number,
+      default: null,
+    },
     round: {
       type: Number,
       default: 1,
@@ -85,7 +100,8 @@ const gameRoomSchema = new mongoose.Schema(
     maxRounds: {
       type: Number,
       default: 10,
-      min: 1,
+      min: [5, "maxRounds must be at least 5"],
+      max: [20, "maxRounds can be at most 20"],
     },
     flagSeed: {
       type: String,

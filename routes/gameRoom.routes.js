@@ -6,7 +6,8 @@ const verifyToken = require("../middleware/verifyToken");
 
 router.get("/", async (req, res) => {
     try {
-        const rooms = await GameRoom.find();
+        // Lobby: only rooms that are still open to join
+        const rooms = await GameRoom.find({ status: "waiting" });
         res.status(200).json(rooms);
     } catch (error) {
         console.log(error);
@@ -24,7 +25,7 @@ router.post("/",verifyToken, async (req, res) => {
 
         const roomData = {
             host: req.user._id,
-            players: [{ user: req.user._id, turnsOrder: 0 }],
+            players: [{ user: req.user._id, turnOrder: 0 }],
             maxRounds: maxRounds !== undefined ? maxRounds : 10,
         };
 
@@ -78,6 +79,9 @@ router.put("/:code", verifyToken, async (req, res) => {
         }
         if (!room.host.equals(req.user._id)) {
             return res.status(403).json({ message: "Only the host can update this room" });
+        }
+        if (room.status !== "waiting") {
+            return res.status(400).json({ message: "Settings can't be changed after the game has started" });
         }
 
         // Only these fields can be changed by the client

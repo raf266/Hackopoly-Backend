@@ -21,12 +21,14 @@ function generateRoomCode() {
 
 router.post("/",verifyToken, async (req, res) => {
     try {
-        const { maxRounds } = req.body;
+        const { maxRounds, description, name } = req.body;
 
         const roomData = {
             host: req.user._id,
             players: [{ user: req.user._id, turnOrder: 0 }],
             maxRounds: maxRounds !== undefined ? maxRounds : 10,
+            description: description !== undefined ? description : "",
+            name: name !== undefined ? name : "",
         };
 
         const newRoom = await GameRoom.create({ ...roomData, code: generateRoomCode() });

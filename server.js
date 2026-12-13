@@ -11,6 +11,10 @@ const registerSocketHandlers = require('./socket')
 
 // Routes Import
 const authRoutes = require('./routes/auth.routes')
+const boardRoutes=require('./routes/board.routes.js')
+const leaderBoard=require('./routes/leaderboard.js')
+// const matchHistory=require('./routes/match-history.route.js')
+const profile=require('./routes/profile.route.js')
 const GameRoomRoutes = require('./routes/gameRoom.routes.js')
 const territoryRoutes = require('./routes/territory.routes.js')
 const challengeRoutes = require('./routes/challenge.routes')
@@ -29,6 +33,12 @@ app.use(morgan('dev'))
 
 // Routes
 app.use('/auth',authRoutes)
+app.use('/dashboard',boardRoutes)
+app.use('/leaderboard',leaderBoard)
+// app.use('/matchhistory',matchHistory)
+app.use('/profile',profile)
+
+
 app.use('/gameRoom', GameRoomRoutes)
 app.use('/territories', territoryRoutes)
 app.use('/challenges', challengeRoutes)

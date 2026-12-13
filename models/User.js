@@ -9,10 +9,40 @@ const userSchema = new mongoose.Schema(
       trim: true,
       lowercase:true
     },
-    hashedPassword: {
+      hashedPassword: {
       type: String,
       required: true
     },
+    xp:{
+    type: Number,
+        default: 0,
+      min: 0
+
+    },
+    rank:{
+          type: String,
+      default: "Beginner"
+    },
+        stats: {
+      wins: {
+        type: Number,
+        default: 0,
+        min: 0
+      },
+      games: {
+        type: Number,
+        default: 0,
+        min: 0
+      },
+      solves: {
+        type: Number,
+        default: 0,
+        min: 0
+      }},
+       isAdmin: {
+      type: Boolean,
+      default: false
+    }
   },
   { timestamps: true },
 );

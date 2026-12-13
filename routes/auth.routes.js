@@ -18,11 +18,11 @@ router.post("/sign-up", async (req, res) => {
       hashedPassword: await bcrypt.hash(password, 12),
     });
 
-    const { _id, createdAt, updatedAt } = user;
+    const { _id, createdAt, updatedAt, isAdmin } = user;
 
     res
       .status(201)
-      .json({ username: user.username, _id, createdAt, updatedAt });
+      .json({ username: user.username, _id, createdAt, updatedAt, isAdmin });
   } catch (err) {
     console.log(err);
     if (err.name === "ValidationError") {
@@ -66,7 +66,7 @@ router.post("/sign-in", async (req, res) => {
     }
 
     // Construct the payload
-    const payload = { username: user.username, _id: user._id };
+    const payload = { username: user.username, _id: user._id, isAdmin: user.isAdmin };
 
 
     const accessToken = jwt.sign(payload, process.env.JWT_SECRET, {
@@ -77,6 +77,7 @@ router.post("/sign-in", async (req, res) => {
       user: {
         _id: user._id,
         username: user.username,
+        isAdmin: user.isAdmin
       },
     });
   } catch (err) {

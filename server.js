@@ -8,8 +8,10 @@ const cors = require('cors')
 
 // Routes Import
 const authRoutes = require('./routes/auth.routes')
-
-
+const boardRoutes=require('./routes/board.routes.js')
+const leaderBoard=require('./routes/leaderboard.js')
+// const matchHistory=require('./routes/match-history.route.js')
+const profile=require('./routes/profile.route.js')
 
 // Middleware
 app.use(
@@ -24,6 +26,12 @@ app.use(morgan('dev'))
 
 // Routes
 app.use('/auth',authRoutes)
+app.use('/dashboard',boardRoutes)
+app.use('/leaderboard',leaderBoard)
+// app.use('/matchhistory',matchHistory)
+app.use('/profile',profile)
+
+
 
 
 // connect to database and listen on Port 3000

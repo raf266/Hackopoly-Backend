@@ -25,9 +25,25 @@ const authLimiter = rateLimit({
   },
 });
 
+const flagLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 5,
+
+    keyGenerator: (req) => {
+        return req.user._id.toString();
+    },
+
+    standardHeaders: true,
+    legacyHeaders: false,
+
+    message: {
+        message: 'Too many flag attempts. Please try again later.'
+    }
+});
 
 
 module.exports = {
   authLimiter,
-  standardLimiter
+  standardLimiter,
+  flagLimiter
 }

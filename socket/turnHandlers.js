@@ -1,8 +1,11 @@
 const GameRoom = require("../models/GameRoom");
+const Territory = require("../models/Territory");
+const { TOTAL_TERRITORIES } = require("../constants/gameRules");
 const { gameChannel, emitGameState, isPlayerIn } = require("./helpers");
+const { handleLanding } = require("./territoryHandlers");
 
 const MIN_PLAYERS = 2;
-const BOARD_SIZE = 20; // TODO: import from constants/gameRules.js once Member 4 adds it
+const BOARD_SIZE = TOTAL_TERRITORIES; // 10 squares, square N = territory with boardIndex N
 const DICE_SIDES = 6;
 
 
@@ -23,6 +26,9 @@ function isMyTurn(room, userId) {
     const player = room.players[currentPlayerIndex(room)];
     return player && String(player.user) === String(userId);
 }
+
+// "no open challenge"
+const NO_CHALLENGE = { challengeId: null, player: null, territoryIndex: null, expiresAt: null };
 
 function rollDice() {
     return Math.floor(Math.random() * DICE_SIDES) + 1;
@@ -46,11 +52,9 @@ function registerTurnHandlers(io, socket) {
             if (room.players.length < MIN_PLAYERS)
                 return callback?.({ ok: false, error: `Need at least ${MIN_PLAYERS} players` });
 
-            // TODO: turn on once Member 4 adds models/Territory.js and the seed script.
-            // Also add `const Territory = require("../models/Territory");` at the top.
-            // const allTerritories = await Territory.find().sort("boardIndex");
-            // if (!allTerritories.length)
-            //     return callback?.({ ok: false, error: "No territories found. Run the seed script" });
+            const allTerritories = await Territory.find().sort("boardIndex");
+            if (!allTerritories.length)
+                return callback?.({ ok: false, error: "No territories found. Run the seed script" });
 
             const started = await GameRoom.findOneAndUpdate(
                 { _id: room._id, status: "waiting" },
@@ -62,8 +66,8 @@ function registerTurnHandlers(io, socket) {
                         round: 1,
                         turnRolled: false,
                         lastRoll: null,
-                        // TODO: turn on together with the Territory lookup above
-                        // territories: allTerritories.map((t) => ({ territoryId: t._id })),
+                        territories: allTerritories.map((t) => ({ territoryId: t._id })),
+                        pendingChallenge: NO_CHALLENGE,
                     },
                 },
                 { returnDocument: "after" }
@@ -118,6 +122,13 @@ function registerTurnHandlers(io, socket) {
                 roll,
                 position: newPosition,
             });
+
+            // the move is already saved, so a landing error must not fail the roll
+            try {
+                await handleLanding(io, updated, index);
+            } catch (err) {
+                console.log("handleLanding failed:", err);
+            }
             await emitGameState(io, room.code);
             callback?.({ ok: true, roll, position: newPosition });
         } catch (err) {
@@ -136,6 +147,10 @@ function registerTurnHandlers(io, socket) {
                 return callback?.({ ok: false, error: "It's not your turn" });
             if (!room.turnRolled)
                 return callback?.({ ok: false, error: "Roll the dice first" });
+
+            const pending = room.pendingChallenge;
+            if (pending?.challengeId && pending.expiresAt && pending.expiresAt > new Date())
+                return callback?.({ ok: false, error: "Finish or give up the challenge first" });
 
             const playerCount = room.players.length;
             const updates = {};
@@ -166,6 +181,7 @@ function registerTurnHandlers(io, socket) {
             }
             updates.turnRolled = false;
             updates.lastRoll = null;
+            updates.pendingChallenge = NO_CHALLENGE; // an expired challenge is dropped here
 
             const updated = await GameRoom.findOneAndUpdate(
                 {
@@ -194,6 +210,32 @@ function registerTurnHandlers(io, socket) {
         } catch (err) {
             console.log(err);
             callback?.({ ok: false, error: "Could not end turn" });
+        }
+    });
+
+    // lets a stuck player close their open challenge without waiting for the timer
+    socket.on("challenge:giveUp", async (_data, callback) => {
+        try {
+            const { room, error } = await loadMyGame(socket);
+            if (error) return callback?.({ ok: false, error });
+
+            const updated = await GameRoom.findOneAndUpdate(
+                {
+                    _id: room._id,
+                    status: "active",
+                    "pendingChallenge.player": socket.user._id,
+                },
+                { $set: { pendingChallenge: NO_CHALLENGE } },
+                { returnDocument: "after" }
+            );
+            if (!updated) return callback?.({ ok: false, error: "You have no open challenge" });
+
+            io.to(gameChannel(room.code)).emit("challenge:gaveUp", { userId: socket.user._id });
+            await emitGameState(io, room.code);
+            callback?.({ ok: true });
+        } catch (err) {
+            console.log(err);
+            callback?.({ ok: false, error: "Could not give up the challenge" });
         }
     });
 }

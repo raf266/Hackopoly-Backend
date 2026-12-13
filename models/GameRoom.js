@@ -93,6 +93,14 @@ const gameRoomSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
+    // The challenge currently open for a player (set on landing, read on flag submit).
+    // All fields null = no open challenge.
+    pendingChallenge: {
+      challengeId: { type: mongoose.Schema.Types.ObjectId, ref: "Challenge", default: null },
+      player: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      territoryIndex: { type: Number, default: null },
+      expiresAt: { type: Date, default: null },
+    },
     round: {
       type: Number,
       default: 1,

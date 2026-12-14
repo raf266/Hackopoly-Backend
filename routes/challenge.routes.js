@@ -7,6 +7,7 @@ const Submission = require('../models/Submission');
 
 const getChallengeFor = require('../utils/getChallengeFor');
 const { verifyFlag } = require('../utils/flags');
+const { flagLimiter } = require('../middleware/rateLimiters');
 
 const verifyToken = require('../middleware/verifyToken');
 
@@ -95,7 +96,7 @@ router.get('/:challengeId', async (req, res) => {
 });
 
 
-router.post('/:challengeId/submit', async (req, res) => {
+router.post('/:challengeId/submit', flagLimiter, async (req, res) => {
     try {
         const { challengeId } = req.params;
         const { flag, gameId } = req.body;

@@ -39,6 +39,8 @@ const verifyFlag = async (submittedFlag, flagHash) => {
 // Generate a unique flag for each player
 const generateDynamicFlag = (flagSeed, userId, challengeId) => {
 
+// Generate player-specific dynamic flags
+const generateDynamicFlag = (flagSeed, userId, challengeId) => {
     if (!flagSeed || !userId || !challengeId) {
         throw new Error('Missing flag generation parameters');
     }

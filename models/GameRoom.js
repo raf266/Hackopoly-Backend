@@ -152,6 +152,14 @@ const gameRoomSchema = new mongoose.Schema(
     endedAt: {
       type: Date,
     },
+    description: {
+      type: String,
+      default: "",
+    },
+    name: {
+      type: String,
+      default: "",
+    },
   },
   { timestamps: true },
 );

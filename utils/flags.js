@@ -4,6 +4,7 @@ const crypto = require('crypto');
 
 const SALT_ROUNDS = 10;
 
+
 // Hash static flags
 const hashFlag = async (flag) => {
     if (typeof flag !== 'string' || !flag.trim()) {
@@ -16,6 +17,7 @@ const hashFlag = async (flag) => {
 
     return await bcrypt.hash(flag.trim(), SALT_ROUNDS);
 };
+
 
 // Verify static flags
 const verifyFlag = async (submittedFlag, flagHash) => {
@@ -32,6 +34,10 @@ const verifyFlag = async (submittedFlag, flagHash) => {
         flagHash
     );
 };
+
+
+// Generate a unique flag for each player
+const generateDynamicFlag = (flagSeed, userId, challengeId) => {
 
 // Generate player-specific dynamic flags
 const generateDynamicFlag = (flagSeed, userId, challengeId) => {
@@ -50,6 +56,7 @@ const generateDynamicFlag = (flagSeed, userId, challengeId) => {
     return `FLAG{${hash}}`;
 };
 
+
 // Verify dynamic flags
 const verifyDynamicFlag = (
     submittedFlag,
@@ -57,6 +64,7 @@ const verifyDynamicFlag = (
     userId,
     challengeId
 ) => {
+
     if (typeof submittedFlag !== 'string') {
         return false;
     }
@@ -76,6 +84,7 @@ const verifyDynamicFlag = (
 
     return crypto.timingSafeEqual(submitted, expected);
 };
+
 
 module.exports = {
     hashFlag,

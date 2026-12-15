@@ -10,6 +10,71 @@ const seedChallenges = async () => {
         await mongoose.connect(process.env.MONGODB_URI);
 
         const challenges = [
+
+            // 1. Phishing Analysis
+            {
+                title: 'Suspicious Email',
+                description:
+                    'A suspicious email was received from support@bank-verify.example asking you to confirm your banking password. Identify the sender domain and submit it in the format FLAG{domain}.',
+                category: 'Phishing Analysis',
+                difficulty: 1,
+                flagHash: await hashFlag('FLAG{bank-verify.example}'),
+                dynamicFlag: false,
+                hints: [
+                    'Look at the part after the @ symbol.'
+                ],
+                files: []
+            },
+
+            // 2. Web Security
+            {
+                title: 'Hidden HTML Comment',
+                description: `Inspect the following HTML source code and find the hidden flag.
+
+<html>
+    <body>
+        <h1>Welcome to Hackopoly</h1>
+        <!-- FLAG{hidden_source} -->
+        <p>Access denied.</p>
+    </body>
+</html>
+
+Submit the hidden flag.`,
+                category: 'Web Security',
+                difficulty: 1,
+                flagHash: await hashFlag('FLAG{hidden_source}'),
+                dynamicFlag: false,
+                hints: [
+                    'Look inside the HTML comment.'
+                ],
+                files: []
+            },
+
+            // 3. Digital Forensics
+            {
+                title: 'Hidden File Metadata',
+                description: `A forensic investigator recovered the following file metadata:
+
+Filename: confidential.jpg
+File Type: JPEG
+Created: 2026-12-01
+Author: ghost_operator
+Size: 250 KB
+
+Identify the author of the file.
+
+Format: FLAG{author}`,
+                category: 'Digital Forensics',
+                difficulty: 2,
+                flagHash: await hashFlag('FLAG{ghost_operator}'),
+                dynamicFlag: false,
+                hints: [
+                    'Check the Author attribute.'
+                ],
+                files: []
+            },
+
+            // 4. Cryptography
             {
                 title: 'Caesar Cipher',
                 description:
@@ -23,16 +88,148 @@ const seedChallenges = async () => {
                 ],
                 files: []
             },
+
+            // 5. OSINT
             {
-                title: 'Suspicious Email',
-                description:
-                    'A suspicious email was received from support@bank-verify.example asking you to confirm your banking password. Identify the sender domain and submit it in the format FLAG{domain}.',
-                category: 'Phishing Analysis',
-                difficulty: 1,
-                flagHash: await hashFlag('FLAG{bank-verify.example}'),
+                title: 'Digital Footprint',
+                description: `Analyze the following fictional online profiles:
+
+Forum username: cyberghost
+GitHub username: cyberghost
+Gaming username: shadow99
+Blog author: cyberghost
+
+Identify the username appearing across the forum, GitHub and blog.
+
+Format: FLAG{username}`,
+                category: 'OSINT',
+                difficulty: 2,
+                flagHash: await hashFlag('FLAG{cyberghost}'),
                 dynamicFlag: false,
                 hints: [
-                    'Look at the part after the @ symbol.'
+                    'Compare the usernames across platforms.'
+                ],
+                files: []
+            },
+
+            // 6. Networking
+            {
+                title: 'Suspicious Port',
+                description: `A network administrator discovered the following open ports:
+
+22 - SSH
+80 - HTTP
+443 - HTTPS
+23 - Telnet
+
+Which port belongs to the remote-access protocol that transmits data without encryption by default?
+
+Submit the port number.
+
+Format: FLAG{port}`,
+                category: 'Networking',
+                difficulty: 2,
+                flagHash: await hashFlag('FLAG{23}'),
+                dynamicFlag: false,
+                hints: [
+                    'Telnet is not encrypted by default.'
+                ],
+                files: []
+            },
+
+            // 7. Cloud Security
+            {
+                title: 'Public Storage Bucket',
+                description: `Review the following simulated cloud storage configuration:
+
+Bucket: hackopoly-backups
+PublicAccess: true
+Encryption: AES256
+Versioning: enabled
+
+Which configuration setting exposes the bucket publicly?
+
+Format: FLAG{setting}
+
+The answer is case-sensitive.`,
+                category: 'Cloud Security',
+                difficulty: 3,
+                flagHash: await hashFlag('FLAG{PublicAccess}'),
+                dynamicFlag: false,
+                hints: [
+                    'Check the access permission setting.'
+                ],
+                files: []
+            },
+
+            // 8. Log Analysis
+            {
+                title: 'Failed Login Analysis',
+                description: `Analyze these simulated authentication logs:
+
+10:01 - 192.0.2.10 - Login successful
+10:02 - 192.0.2.45 - Login failed
+10:03 - 192.0.2.45 - Login failed
+10:04 - 192.0.2.45 - Login failed
+10:05 - 192.0.2.20 - Login successful
+
+Identify the IP address responsible for repeated failed login attempts.
+
+Format: FLAG{IP}`,
+                category: 'Log Analysis',
+                difficulty: 3,
+                flagHash: await hashFlag('FLAG{192.0.2.45}'),
+                dynamicFlag: false,
+                hints: [
+                    'Find the IP address appearing repeatedly in failed login events.'
+                ],
+                files: []
+            },
+
+            // 9. Mixed
+            {
+                title: 'Encoded Message',
+                description: `A suspicious encoded message was recovered from a data center:
+
+SEFDS09QT0xZ
+
+Decode the Base64 message.
+
+Format: FLAG{ANSWER}
+
+Use uppercase letters.`,
+                category: 'Mixed',
+                difficulty: 4,
+                flagHash: await hashFlag('FLAG{HACKOPOLY}'),
+                dynamicFlag: false,
+                hints: [
+                    'The message uses Base64 encoding.'
+                ],
+                files: []
+            },
+
+            // 10. Advanced CTF
+            {
+                title: 'Multi-Layer Cipher',
+                description: `An encrypted message was recovered from Headquarters:
+
+564846554857
+
+To recover the original message:
+
+1. Convert the hexadecimal string to ASCII.
+2. Decode the resulting Caesar cipher using a shift of 3 backwards.
+
+Format: FLAG{ANSWER}
+
+Use uppercase letters.`,
+                category: 'Advanced CTF',
+                difficulty: 5,
+                flagHash: await hashFlag('FLAG{SECRET}'),
+                dynamicFlag: false,
+                hints: [
+                    'Decode hexadecimal first.',
+                    'Then move each letter three positions backwards.'
                 ],
                 files: []
             }
@@ -42,11 +239,16 @@ const seedChallenges = async () => {
             await Challenge.updateOne(
                 { title: challenge.title },
                 { $setOnInsert: challenge },
-                { upsert: true }
+                {
+                    upsert: true,
+                    runValidators: true
+                }
             );
+
+            console.log(`Seeded: ${challenge.title}`);
         }
 
-        console.log('Challenges seeded successfully');
+        console.log('All challenges seeded successfully!');
 
     } catch (error) {
         console.error('Error seeding challenges:', error);

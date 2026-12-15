@@ -1,6 +1,9 @@
 const crypto = require("crypto");
 const mongoose = require("mongoose");
 
+// the board tokens a player can stand as; must match TOKEN_KEYS in the frontend
+const TOKENS = ["lock", "horse", "worm", "hook", "usb", "router", "key", "bot"];
+
 const playerStateSchema = new mongoose.Schema({
     user: {
         type: mongoose.Schema.Types.ObjectId,
@@ -10,6 +13,11 @@ const playerStateSchema = new mongoose.Schema({
     turnOrder: {
         type: Number,
         required: true,
+    },
+    token: {
+        type: String,
+        enum: [...TOKENS, null],
+        default: null, // null = use the token for this seat
     },
     coins: {
         type: Number,
@@ -166,4 +174,18 @@ const gameRoomSchema = new mongoose.Schema(
 
 const GameRoom = mongoose.model("GameRoom", gameRoomSchema);
 
+// the token a player shows: their pick, or the one for their seat
+function tokenOf(player) {
+  return player.token || TOKENS[player.turnOrder % TOKENS.length];
+}
+
+// first token nobody in the room is showing
+function freeToken(players) {
+  const used = players.map(tokenOf);
+  return TOKENS.find((t) => !used.includes(t)) || null;
+}
+
 module.exports = GameRoom;
+module.exports.TOKENS = TOKENS;
+module.exports.tokenOf = tokenOf;
+module.exports.freeToken = freeToken;

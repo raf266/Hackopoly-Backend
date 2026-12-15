@@ -1,4 +1,5 @@
 const GameRoom = require("../models/GameRoom");
+const { TOKENS, tokenOf, freeToken } = GameRoom;
 const { gameChannel, emitGameState, isPlayerIn, switchGameChannel } = require("./helpers");
 
 const MAX_PLAYERS = 6;
@@ -24,7 +25,7 @@ function registerRoomHandlers(io, socket) {
                         "players.user": { $ne: socket.user._id },
                         players: { $size: room.players.length },  
                     },
-                    { $push: { players: { user: socket.user._id, turnOrder: room.players.length } } },
+                    { $push: { players: { user: socket.user._id, turnOrder: room.players.length, token: freeToken(room.players) } } },
                     { returnDocument: "after", runValidators: true }
                 );
                 if (!updated)
@@ -41,6 +42,42 @@ function registerRoomHandlers(io, socket) {
         } catch (err) {
             console.log(err);
             callback?.({ ok: false, error: "Could not join room" });
+        }
+    });
+
+    // pick the token you stand as on the board, while the room is waiting
+    socket.on("room:token", async ({ code, token } = {}, callback) => {
+        if (!code) return callback?.({ ok: false, error: "Room code required" });
+        if (!TOKENS.includes(token)) return callback?.({ ok: false, error: "Unknown token" });
+        try {
+            const room = await GameRoom.findOne({ code: String(code).toUpperCase() });
+            if (!room) return callback?.({ ok: false, error: "Room not found" });
+            if (!isPlayerIn(room, socket.user._id))
+                return callback?.({ ok: false, error: "You are not in this room" });
+            if (room.status !== "waiting")
+                return callback?.({ ok: false, error: "Tokens can't change after the game has started" });
+
+            const me = room.players.find((p) => String(p.user) === String(socket.user._id));
+            if (me.token === token) return callback?.({ ok: true });
+
+            const takenBy = room.players.find(
+                (p) => String(p.user) !== String(socket.user._id) && tokenOf(p) === token
+            );
+            if (takenBy) return callback?.({ ok: false, error: "Someone already has that token" });
+
+            // only if nobody grabbed it in the meantime
+            const updated = await GameRoom.findOneAndUpdate(
+                { _id: room._id, status: "waiting", "players.token": { $ne: token } },
+                { $set: { "players.$[me].token": token } },
+                { arrayFilters: [{ "me.user": socket.user._id }], returnDocument: "after" }
+            );
+            if (!updated) return callback?.({ ok: false, error: "Someone already has that token" });
+
+            await emitGameState(io, room.code);
+            callback?.({ ok: true });
+        } catch (err) {
+            console.log(err);
+            callback?.({ ok: false, error: "Could not change token" });
         }
     });
 

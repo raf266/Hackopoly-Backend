@@ -25,7 +25,7 @@ router.post("/",verifyToken, async (req, res) => {
 
         const roomData = {
             host: req.user._id,
-            players: [{ user: req.user._id, turnOrder: 0 }],
+            players: [{ user: req.user._id, turnOrder: 0, token: "lock" }],
             maxRounds: maxRounds !== undefined ? maxRounds : 10,
             description: description !== undefined ? description : "",
             name: name !== undefined ? name : "",

@@ -5,6 +5,7 @@ const { gameChannel, userChannel, emitGameState, isPlayerIn, switchGameChannel }
 const registerRoomHandlers = require("./roomHandlers");
 const registerTurnHandlers = require("./turnHandlers");
 const registerTerritoryHandlers = require("./territoryHandlers"); // Member 4
+const registerDefenseHandlers = require("./defenseHandlers");
 // const registerCardHandlers = require("./cardHandlers");           // Member 1
 // const registerChatHandlers = require("./chatHandlers");           // Member 2
 
@@ -59,6 +60,7 @@ function registerSocketHandlers(io) {
     registerRoomHandlers(io, socket);
     registerTurnHandlers(io, socket);
     registerTerritoryHandlers(io, socket);
+    registerDefenseHandlers(io, socket);
     // registerCardHandlers(io, socket);
     // registerChatHandlers(io, socket);
 

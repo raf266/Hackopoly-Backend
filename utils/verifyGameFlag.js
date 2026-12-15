@@ -1,6 +1,7 @@
 
 const GameRoom = require('../models/GameRoom');
 const Challenge = require('../models/Challenge');
+const Submission = require('../models/Submission');
 const validateChallenge = require('./validateChallenge');
 
 const {
@@ -74,21 +75,17 @@ const verifyGameFlag = async (
     let correct;
 
     if (challenge.dynamicFlag) {
-
         correct = verifyDynamicFlag(
             flag,
             room.flagSeed,
             userId,
             challengeId
         );
-
     } else {
-
         correct = await verifyFlag(
             flag,
             challenge.flagHash
         );
-
     }
 
     // Recheck the timer after flag verification
@@ -102,6 +99,14 @@ const verifyGameFlag = async (
             message: 'Challenge time has expired'
         };
     }
+
+    // Record the flag submission
+    await Submission.create({
+        userId: userId,
+        challengeId: challenge._id,
+        gameId: room._id,
+        correct: correct
+    });
 
     return {
         valid: true,

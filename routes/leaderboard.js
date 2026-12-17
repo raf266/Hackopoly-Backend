@@ -6,8 +6,9 @@ const router = express.Router();
 
 router.get("/", verifyToken, async (req, res) => {
   try {
-    const currentUserId = req.user.userId || req.user.id;
-
+  
+    const currentUserId =
+      req.user._id || req.user.userId || req.user.id;
     const players = await User.find({})
 
       .select("_id username xp rank stats.wins")

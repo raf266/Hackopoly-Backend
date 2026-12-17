@@ -138,7 +138,7 @@ async function handleLanding(io, room, playerIndex) {
   }
 
   // Send the challenge privately to the assigned player
-  io.to(userChannel(player.user)).emit("challenge:started", {
+  io.to(userChannel(player.user)).emit("challenge:open", {
     challenge: {
       _id: result.challenge._id,
       title: result.challenge.title,
@@ -260,18 +260,22 @@ async function captureTerritory(
   };
 }
 
+
 // Register territory-related socket events
 function registerTerritoryHandlers(io, socket) {
   socket.on(
     "challenge:submit",
-    async ({ gameCode, challengeId, flag } = {}) => {
+    async ({ challengeId, flag } = {}) => {
       try {
+        // Get the game code from the joined socket room
+        const gameCode = socket.data.code;
+
         // Validate submission data
         if (!gameCode || !challengeId || typeof flag !== "string") {
           socket.emit("challenge:result", {
             challengeId,
             correct: false,
-            message: "Game code, challenge ID, and flag are required.",
+            message: "Active game room, challenge ID, and flag are required.",
           });
 
           return;
@@ -368,6 +372,8 @@ function registerTerritoryHandlers(io, socket) {
     }
   );
 }
+
+
 
 module.exports = registerTerritoryHandlers;
 module.exports.handleLanding = handleLanding;

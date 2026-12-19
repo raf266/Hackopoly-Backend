@@ -298,14 +298,21 @@ async function captureTerritory(
 function registerTerritoryHandlers(io, socket) {
   socket.on(
     "challenge:submit",
-    async ({ challengeId, flag } = {}) => {
+    async ({ challengeId, flag } = {}, callback) => {
+      // Answer the submitting player both ways: the challenge:result event and the callback.
+      // ok is false only when the flag could not be checked; a wrong flag is ok with correct: false.
+      const reply = (result, ok = false) => {
+        socket.emit("challenge:result", result);
+        callback?.({ ok, ...result, error: ok ? undefined : result.message });
+      };
+
       try {
         // Get the game code from the joined socket room
         const gameCode = socket.data.code;
 
         // Validate submission data
         if (!gameCode || !challengeId || typeof flag !== "string") {
-          socket.emit("challenge:result", {
+          reply({
             challengeId,
             correct: false,
             message: "Active game room, challenge ID, and flag are required.",
@@ -321,7 +328,7 @@ function registerTerritoryHandlers(io, socket) {
 
         // Confirm that the authenticated player belongs to this room
         if (!room || !isPlayerIn(room, socket.user._id)) {
-          socket.emit("challenge:result", {
+          reply({
             challengeId,
             correct: false,
             message: "Game not found or you are not a member.",
@@ -334,7 +341,7 @@ function registerTerritoryHandlers(io, socket) {
         const rateLimit = checkFlagRateLimit(socket.user._id);
 
         if (!rateLimit.allowed) {
-          socket.emit("challenge:result", {
+          reply({
             challengeId,
             correct: false,
             status: rateLimit.status,
@@ -354,7 +361,7 @@ function registerTerritoryHandlers(io, socket) {
         );
 
         if (!result.valid) {
-          socket.emit("challenge:result", {
+          reply({
             challengeId,
             correct: false,
             status: result.status,
@@ -375,7 +382,7 @@ function registerTerritoryHandlers(io, socket) {
           );
 
           if (!captureResult.success) {
-            socket.emit("challenge:result", {
+            reply({
               challengeId,
               correct: false,
               message: captureResult.message,
@@ -386,17 +393,17 @@ function registerTerritoryHandlers(io, socket) {
         }
 
         // Send the result to the submitting player
-        socket.emit("challenge:result", {
+        reply({
           challengeId,
           correct: result.correct,
           message: result.correct
             ? "Correct flag! Territory captured."
             : result.message,
-        });
+        }, true);
       } catch (error) {
         console.error("Error submitting challenge flag:", error);
 
-        socket.emit("challenge:result", {
+        reply({
           challengeId,
           correct: false,
           message: "An error occurred while checking your flag.",

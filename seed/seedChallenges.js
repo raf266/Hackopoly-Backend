@@ -232,8 +232,102 @@ Use uppercase letters.`,
                     'Then move each letter three positions backwards.'
                 ],
                 files: []
+            }, 
+            // 11. XOR Encrypted Message
+            {
+                title: 'XOR Encrypted Message',
+                description: `An encrypted message was recovered from a compromised system:
+64 7F 66 66 68 73 7E 6F
+Each byte was encrypted using a single-byte XOR key of 0x2A.
+Recover the original ASCII message.
+Format: FLAG{ANSWER}
+Use uppercase letters.`,
+                category: 'Advanced CTF',
+                difficulty: 5,
+                flagHash: await hashFlag('FLAG{NULLBYTE}'),
+                dynamicFlag: false,
+                hints: [
+                    'Convert each hexadecimal value to a byte.',
+                    'Apply XOR with 0x2A to each byte.'
+                ],
+                files: []
+            },
+            // 12. Packet Fragment Reconstruction
+            {
+                title: 'Packet Fragment Reconstruction',
+                description: `A network capture contains three fragments received out of order:
+Sequence 3: Q0s=
+Sequence 1: TkVU
+Sequence 2: X0xP
+Reassemble the fragments in sequence order and decode the resulting Base64 message.
+Format: FLAG{ANSWER}
+Use uppercase letters.`,
+                category: 'Advanced CTF',
+                difficulty: 5,
+                flagHash: await hashFlag('FLAG{NET_LOCK}'),
+                dynamicFlag: false,
+                hints: [
+                    'Arrange the fragments using their sequence numbers.',
+                    'Decode the complete Base64 string.'
+                ],
+                files: []
+            },
+            // 13. Incident Log Correlation
+            {
+                title: 'Incident Log Correlation',
+                description: `Analyze the following simulated authentication logs:
+09:00 - user admin - session S104 - Login successful
+09:02 - user analyst - session S205 - Login successful
+09:04 - user operator - session S309 - Login successful
+File access logs:
+09:05 - S205 - Read public.txt
+09:06 - S309 - Read confidential.zip
+09:07 - S104 - Read system.log
+Network logs:
+09:08 - S309 - External file transfer
+09:09 - S205 - Internal connection
+Identify the username associated with the confidential file access and external transfer.
+Format: FLAG{username}`,
+                category: 'Advanced CTF',
+                difficulty: 5,
+                flagHash: await hashFlag('FLAG{operator}'),
+                dynamicFlag: false,
+                hints: [
+                    'Correlate the logs using session IDs.'
+                ],
+                files: []
+            },
+            // 14. Suspicious Access Policy
+            {
+                title: 'Suspicious Access Policy',
+                description: `Review the following simulated cloud access permissions:
+User admin:
+Allow: Read, Write, Delete
+Deny: None
+User analyst:
+Allow: Read, Write
+Deny: Delete
+User backup:
+Allow: Read, Delete
+Deny: Delete
+User contractor:
+Allow: Read
+Deny: Write, Delete
+Explicit deny always overrides allow.
+Identify the only user with effective permission to read, write and delete files.
+Format: FLAG{username}`,
+                category: 'Advanced CTF',
+                difficulty: 5,
+                flagHash: await hashFlag('FLAG{admin}'),
+                dynamicFlag: false,
+                hints: [
+                    'Evaluate both Allow and Deny permissions.',
+                    'Explicit deny takes priority.'
+                ],
+                files: []
             }
         ];
+
 
         for (const challenge of challenges) {
             await Challenge.updateOne(

@@ -1,6 +1,7 @@
 
 const GameRoom = require('../models/GameRoom');
 const getChallengeFor = require('./getChallengeFor');
+const { AFTER_CHALLENGE_MS } = require('../constants/gameRules');
 
 const CHALLENGE_DURATION = 120 * 1000;
 
@@ -55,7 +56,10 @@ const assignChallenge = async (
                     player: player.user,
                     territoryIndex,
                     expiresAt
-                }
+                },
+                turnEndsAt: new Date(
+                    expiresAt.getTime() + AFTER_CHALLENGE_MS
+                )
             }
         },
         {

@@ -1,6 +1,7 @@
 
 const Territory = require("../models/Territory");
 const GameRoom = require("../models/GameRoom");
+const Challenge = require("../models/Challenge");
 
 const assignChallenge = require("../utils/assignChallenge");
 const checkFlagRateLimit = require("../utils/socketRateLimiter");
@@ -37,6 +38,47 @@ function calculateToll(territoryValue) {
     MINIMUM_TOLL,
     Math.ceil(territoryValue * TOLL_PERCENTAGE)
   );
+}
+
+// Send a challenge privately to the player it was assigned to
+function emitChallenge(io, userId, { challenge, territoryIndex, expiresAt }) {
+  io.to(userChannel(userId)).emit("challenge:open", {
+    challenge: {
+      _id: challenge._id,
+      title: challenge.title,
+      description: challenge.description,
+      category: challenge.category,
+      difficulty: challenge.difficulty,
+      hints: challenge.hints,
+      files: challenge.files,
+    },
+    territoryIndex,
+    expiresAt,
+  });
+}
+
+// Send a returning player their open challenge again
+async function resendChallenge(io, room, userId) {
+  const pending = room.pendingChallenge;
+
+  if (
+    room.status !== "active" ||
+    !pending?.challengeId ||
+    String(pending.player) !== String(userId) ||
+    pending.expiresAt <= new Date()
+  ) {
+    return;
+  }
+
+  const challenge = await Challenge.findById(pending.challengeId);
+
+  if (!challenge) return;
+
+  emitChallenge(io, userId, {
+    challenge,
+    territoryIndex: pending.territoryIndex,
+    expiresAt: pending.expiresAt,
+  });
 }
 
 // Handle a player landing on a territory
@@ -137,17 +179,8 @@ async function handleLanding(io, room, playerIndex) {
     return;
   }
 
-  // Send the challenge privately to the assigned player
-  io.to(userChannel(player.user)).emit("challenge:open", {
-    challenge: {
-      _id: result.challenge._id,
-      title: result.challenge.title,
-      description: result.challenge.description,
-      category: result.challenge.category,
-      difficulty: result.challenge.difficulty,
-      hints: result.challenge.hints,
-      files: result.challenge.files,
-    },
+  emitChallenge(io, player.user, {
+    challenge: result.challenge,
     territoryIndex,
     expiresAt: result.expiresAt,
   });
@@ -377,4 +410,5 @@ function registerTerritoryHandlers(io, socket) {
 
 module.exports = registerTerritoryHandlers;
 module.exports.handleLanding = handleLanding;
+module.exports.resendChallenge = resendChallenge;
 module.exports.captureTerritory = captureTerritory;

@@ -101,6 +101,16 @@ const gameRoomSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
+    // When the current turn times out (null = not playing)
+    turnEndsAt: {
+      type: Date,
+      default: null,
+    },
+    // Since when nobody has been connected to the room (null = someone is)
+    emptySince: {
+      type: Date,
+      default: null,
+    },
     // The challenge currently open for a player (set on landing, read on flag submit).
     // All fields null = no open challenge.
     pendingChallenge: {

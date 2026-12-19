@@ -8,6 +8,7 @@ const cors = require('cors')
 const http = require('http')
 const { Server } = require('socket.io')
 const registerSocketHandlers = require('./socket')
+const { startGameTimers } = require('./socket/gameTimers')
 
 // Routes Import
 const authRoutes = require('./routes/auth.routes')
@@ -56,6 +57,7 @@ registerSocketHandlers(io)
 async function startServer() {
     const PORT = process.env.PORT || 3000;
     await connectToDB();
+    startGameTimers(io);
 
     server.listen(PORT, () => {
         console.log(`App is running on port ${PORT}`);

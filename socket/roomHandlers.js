@@ -1,6 +1,6 @@
 const GameRoom = require("../models/GameRoom");
 const { TOKENS, tokenOf, freeToken } = GameRoom;
-const { gameChannel, emitGameState, isPlayerIn, switchGameChannel } = require("./helpers");
+const { gameChannel, emitGameState, emitOffline, isPlayerIn, switchGameChannel } = require("./helpers");
 
 const MAX_PLAYERS = 6;
 
@@ -32,7 +32,7 @@ function registerRoomHandlers(io, socket) {
                     return callback?.({ ok: false, error: "Room changed, please try again" });
             }
 
-            switchGameChannel(socket, room.code); // leaves any previous game's channel
+            await switchGameChannel(io, socket, room.code); // leaves any previous game's channel
             socket.to(gameChannel(room.code)).emit("player:online", {
                 userId: socket.user._id,
                 username: socket.user.username,
@@ -122,9 +122,7 @@ function registerRoomHandlers(io, socket) {
 
             socket.leave(gameChannel(room.code));
             if (socket.data.code === room.code) socket.data.code = null;
-            socket.to(gameChannel(room.code)).emit("player:offline", {
-                userId: socket.user._id,
-            });
+            emitOffline(io, room.code, socket.user._id);
             if (remaining.length > 0) await emitGameState(io, room.code);
             callback?.({ ok: true });
         } catch (err) {

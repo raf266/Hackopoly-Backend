@@ -46,7 +46,7 @@ router.get("/", verifyToken, async (req, res) => {
 
     const activeGames = await GameRoom.find({
       "players.user": userId,
-      status: { $in: ["waiting", "active"] }
+      status: { $in: ["waiting", "active", "suddenDeath"] }
     }).select("_id code status");
 
     res.status(200).json({

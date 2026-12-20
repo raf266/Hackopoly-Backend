@@ -26,7 +26,9 @@ const challengeSchema = new mongoose.Schema({
             'Cloud Security',
             'Log Analysis',
             'Mixed',
-            'Advanced CTF'
+            'Advanced CTF',
+            'Prompt Injection',
+            'Secrets Exposure'
         ]
     },
 

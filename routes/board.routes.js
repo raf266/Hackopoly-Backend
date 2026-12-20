@@ -20,39 +20,40 @@ router.get("/", verifyToken, async (req, res) => {
     }
 
     const matches = await GameRoom.find({
-      "players.userId": userId,
+      "players.user": userId,
       status: "finished"
     })
-      .select("players winnerId endedAt roomCode")
+      .select("code players winners endedAt")
       .sort({ endedAt: -1 })
       .limit(3);
 
     const recentMatches = matches.map((match) => {
       const player = match.players.find(
-        (item) => String(item.userId) === String(userId)
+        (item) => String(item.user) === String(userId)
       );
 
       return {
         matchId: match._id,
-        roomCode: match.roomCode,
-        result:
-          String(match.winnerId) === String(userId) ? "Won" : "Lost",
-        score: player?.score || 0,
+        roomCode: match.code,
+        result: match.winners.some((w) => String(w) === String(userId))
+          ? "Won"
+          : "Lost",
+        score: player?.finalScore || 0,
         coins: player?.coins || 0,
         endedAt: match.endedAt
       };
     });
 
     const activeGames = await GameRoom.find({
-      "players.userId": userId,
+      "players.user": userId,
       status: { $in: ["waiting", "active"] }
-    }).select("_id roomCode status");
+    }).select("_id code status");
 
     res.status(200).json({
       username: user.username,
       xp: user.xp,
       rank: user.rank,
-      coinsWon: user.stats?.coinsWon || 0,
+      wins: user.stats?.wins || 0,
       recentMatches,
       activeGames
     });

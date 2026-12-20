@@ -18,19 +18,42 @@ async function emitGameState(io, code) {
   return room;
 }
 
+// ids of the users connected to a game, each listed once even with two tabs open
+function onlineUserIds(io, code) {
+  const socketIds = io.sockets.adapter.rooms.get(gameChannel(code)) || [];
+  const userIds = [...socketIds].map((id) => String(io.sockets.sockets.get(id)?.user._id));
+  return [...new Set(userIds)];
+}
+
+// tell a game that a user left, unless they still have another tab in it
+function emitOffline(io, code, userId) {
+  if (onlineUserIds(io, code).includes(String(userId))) return;
+  io.to(gameChannel(code)).emit("player:offline", { userId });
+}
+
 function isPlayerIn(room, userId) {
   return room.players.some((p) => String(p.user._id || p.user) === String(userId));
 }
 
 // move a socket into a game's channel, leaving any other game channel it was in
-function switchGameChannel(socket, code) {
+async function switchGameChannel(io, socket, code) {
   const old = socket.data.code;
   if (old && old !== code) {
     socket.leave(gameChannel(old));
-    socket.to(gameChannel(old)).emit("player:offline", { userId: socket.user._id });
+    emitOffline(io, old, socket.user._id);
   }
   socket.join(gameChannel(code));
   socket.data.code = code;
+  // somebody is here, so the room is no longer waiting to be deleted
+  await GameRoom.updateOne({ code, emptySince: { $ne: null } }, { $set: { emptySince: null } });
 }
 
-module.exports = { gameChannel, userChannel, emitGameState, isPlayerIn, switchGameChannel };
+module.exports = {
+  gameChannel,
+  userChannel,
+  emitGameState,
+  onlineUserIds,
+  emitOffline,
+  isPlayerIn,
+  switchGameChannel,
+};

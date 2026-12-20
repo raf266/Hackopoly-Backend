@@ -36,6 +36,11 @@ const playerStateSchema = new mongoose.Schema({
         type: Boolean,
         default: false,
     },
+    // Insider Tip card: seconds added to this player's next challenge
+    bonusTime: {
+        type: Number,
+        default: 0,
+    },
     finalScore: {
         type: Number,
         default: 0,
@@ -85,10 +90,11 @@ const gameRoomSchema = new mongoose.Schema(
       trim: true,
     },
     status: {
-     type: String,
-     enum: ["waiting", "active", "suddenDeath", "finished"],
-     default: "waiting",
-   },
+      type: String,
+      // suddenDeath: the last round ended in a tie; the tied players race to solve a challenge.
+      enum: ["waiting", "active", "suddenDeath", "finished"],
+      default: "waiting",
+    },
     currentTurn: {
       type: Number,
       default: 0,
@@ -101,6 +107,16 @@ const gameRoomSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
+    // When the current turn times out (null = not playing)
+    turnEndsAt: {
+      type: Date,
+      default: null,
+    },
+    // Since when nobody has been connected to the room (null = someone is)
+    emptySince: {
+      type: Date,
+      default: null,
+    },
     // The challenge currently open for a player (set on landing, read on flag submit).
     // All fields null = no open challenge.
     pendingChallenge: {
@@ -109,6 +125,10 @@ const gameRoomSchema = new mongoose.Schema(
       territoryIndex: { type: Number, default: null },
       expiresAt: { type: Date, default: null },
     },
+    assignedChallengeIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Challenge",
+    }],
     round: {
       type: Number,
       default: 1,
@@ -154,36 +174,27 @@ const gameRoomSchema = new mongoose.Schema(
         ref: "User",
       },
     ],
-  suddenDeath: {
-   contenders: [
-     {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-     },
-  ],
-   challengeId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "Challenge",
-    default: null,
-  },
-   expiresAt: {
-    type: Date,
-    default: null,
-  },
-   winner: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
-    default: null,
-  },
-   startedAt: {
-    type: Date,
-    default: null,
-  },
-  attempt: {
-  type: Number,
-  default: 0,
-},
-},
+    // Sudden Death tie-breaker state
+    decidedBy: {
+      type: String,
+      enum: ["score", "coins", "suddenDeath", "draw", null],
+      default: null,
+    },
+    suddenDeath: {
+      active: { type: Boolean, default: false },
+      contenders: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      eligiblePlayers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      challengeId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Challenge",
+        default: null,
+      },
+      expiresAt: { type: Date, default: null },
+      winner: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      startedAt: { type: Date, default: null },
+      attempt: { type: Number, default: 0 },
+      usedChallengeIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Challenge" }],
+    },
     startedAt: {
       type: Date,
     },

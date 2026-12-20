@@ -11,7 +11,7 @@ router.get("/", verifyToken, async (req, res) => {
       req.user._id || req.user.userId || req.user.id;
     const players = await User.find({})
 
-      .select("_id username xp rank stats.wins")
+      .select("_id username xp rank stats.wins avatarColor avatarToken")
       .sort({ xp: -1, "stats.wins": -1 })
       .limit(100)
 
@@ -22,6 +22,8 @@ router.get("/", verifyToken, async (req, res) => {
       xp: player.xp,
       rank: player.rank,
       wins: player.stats?.wins || 0,
+      avatarColor: player.avatarColor,
+      avatarToken: player.avatarToken,
       isYou: String(player._id) === String(currentUserId)
     }));
 

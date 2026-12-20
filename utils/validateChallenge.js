@@ -1,13 +1,14 @@
+
 const validateChallenge = (gameRoom, userId, challengeId) => {
     // Sudden Death validation
-    if (gameRoom.status === 'suddenDeath') {
+    if (gameRoom.status === "suddenDeath") {
         const suddenDeath = gameRoom.suddenDeath;
 
-        if (!suddenDeath || !suddenDeath.challengeId) {
+        if (!suddenDeath || !suddenDeath.active || !suddenDeath.challengeId) {
             return {
                 valid: false,
                 status: 400,
-                message: 'No Sudden Death challenge is available'
+                message: "No Sudden Death challenge is available",
             };
         }
 
@@ -15,19 +16,21 @@ const validateChallenge = (gameRoom, userId, challengeId) => {
             return {
                 valid: false,
                 status: 409,
-                message: 'Sudden Death already has a winner'
+                message: "Sudden Death already has a winner",
             };
         }
 
-        const isContender = suddenDeath.contenders.some(
-            (contender) => String(contender) === String(userId)
+        const eligiblePlayers = suddenDeath.eligiblePlayers || [];
+
+        const isEligible = eligiblePlayers.some(
+            (player) => String(player) === String(userId)
         );
 
-        if (!isContender) {
+        if (!isEligible) {
             return {
                 valid: false,
                 status: 403,
-                message: 'You are not a Sudden Death contender'
+                message: "You are not eligible for Sudden Death",
             };
         }
 
@@ -35,7 +38,7 @@ const validateChallenge = (gameRoom, userId, challengeId) => {
             return {
                 valid: false,
                 status: 400,
-                message: 'Invalid Sudden Death challenge'
+                message: "Invalid Sudden Death challenge",
             };
         }
 
@@ -46,22 +49,22 @@ const validateChallenge = (gameRoom, userId, challengeId) => {
             return {
                 valid: false,
                 status: 410,
-                message: 'Sudden Death challenge time has expired'
+                message: "Sudden Death challenge time has expired",
             };
         }
 
         return {
             valid: true,
-            suddenDeath: true
+            suddenDeath: true,
         };
     }
 
     // Normal challenge validation
-    if (gameRoom.status !== 'active') {
+    if (gameRoom.status !== "active") {
         return {
             valid: false,
             status: 400,
-            message: 'Game is not active'
+            message: "Game is not active",
         };
     }
 
@@ -71,7 +74,7 @@ const validateChallenge = (gameRoom, userId, challengeId) => {
         return {
             valid: false,
             status: 400,
-            message: 'No active challenge'
+            message: "No active challenge",
         };
     }
 
@@ -79,7 +82,7 @@ const validateChallenge = (gameRoom, userId, challengeId) => {
         return {
             valid: false,
             status: 403,
-            message: 'This challenge is not assigned to you'
+            message: "This challenge is not assigned to you",
         };
     }
 
@@ -87,7 +90,7 @@ const validateChallenge = (gameRoom, userId, challengeId) => {
         return {
             valid: false,
             status: 400,
-            message: 'Invalid challenge for this turn'
+            message: "Invalid challenge for this turn",
         };
     }
 
@@ -98,13 +101,13 @@ const validateChallenge = (gameRoom, userId, challengeId) => {
         return {
             valid: false,
             status: 410,
-            message: 'Challenge time has expired'
+            message: "Challenge time has expired",
         };
     }
 
     return {
         valid: true,
-        suddenDeath: false
+        suddenDeath: false,
     };
 };
 

@@ -1,5 +1,6 @@
 const Territory = require("../models/Territory");
 const GameRoom = require("../models/GameRoom");
+const Challenge = require("../models/Challenge");
 
 const assignChallenge = require("../utils/assignChallenge");
 const checkFlagRateLimit = require("../utils/socketRateLimiter");
@@ -15,9 +16,11 @@ const {
 const {
   TOLL_PERCENTAGE,
   MINIMUM_TOLL,
+  BOARD_LAYOUT,
 } = require("../constants/gameRules");
-
-// Challenge difficulty based on territory board position
+const { triggerSecurityEvent, sendToQuarantine } = require("./specialSquares");
+const { endTurnSoon, finishGame } = require("./turnFlow");
+// Challenge difficulty for each territory number (its boardIndex)
 const TERRITORY_DIFFICULTIES = {
   0: 1,
   1: 1,
@@ -29,6 +32,8 @@ const TERRITORY_DIFFICULTIES = {
   7: 4,
   8: 4,
   9: 5,
+  10: 4, // AI Core
+  11: 1, // Git Repository
 };
 
 // Calculate the toll for an owned territory
@@ -39,13 +44,73 @@ function calculateToll(territoryValue) {
   );
 }
 
-// Handle a player landing on a territory
+// Send a challenge privately to the player it was assigned to
+function emitChallenge(io, userId, { challenge, territoryIndex, expiresAt }) {
+  io.to(userChannel(userId)).emit("challenge:open", {
+    challenge: {
+      _id: challenge._id,
+      title: challenge.title,
+      description: challenge.description,
+      category: challenge.category,
+      difficulty: challenge.difficulty,
+      hints: challenge.hints,
+      files: challenge.files,
+    },
+    territoryIndex,
+    expiresAt,
+  });
+}
+
+// Send a returning player their open challenge again
+async function resendChallenge(io, room, userId) {
+  const pending = room.pendingChallenge;
+
+  if (
+    room.status !== "active" ||
+    !pending?.challengeId ||
+    String(pending.player) !== String(userId) ||
+    pending.expiresAt <= new Date()
+  ) {
+    return;
+  }
+
+  const challenge = await Challenge.findById(pending.challengeId);
+
+  if (!challenge) return;
+
+  emitChallenge(io, userId, {
+    challenge,
+    territoryIndex: pending.territoryIndex,
+    expiresAt: pending.expiresAt,
+  });
+}
+
+// Handle a player landing on a square
 async function handleLanding(io, room, playerIndex) {
   const player = room.players[playerIndex];
 
   if (!player) return;
 
-  const territoryIndex = player.position;
+  // What is on this square: a territory, a Security Alert, Breach!, Start or Quarantine
+  const square = BOARD_LAYOUT[player.position];
+
+  if (!square) return;
+
+  if (square.type === "event") {
+    await triggerSecurityEvent(io, room, playerIndex);
+    return;
+  }
+
+  if (square.type === "goToQuarantine") {
+    await sendToQuarantine(io, room, playerIndex);
+    return;
+  }
+
+  // Start and Quarantine ("just visiting"): nothing happens
+  if (square.type !== "territory") return;
+
+  // the square number and the territory number are different now
+  const territoryIndex = square.territory;
   const territoryState = room.territories[territoryIndex];
 
   if (!territoryState) return;
@@ -126,7 +191,8 @@ async function handleLanding(io, room, playerIndex) {
     playerIndex,
     territoryIndex,
     territory.category,
-    difficulty
+    difficulty,
+    player.position
   );
 
   if (!result) {
@@ -137,17 +203,8 @@ async function handleLanding(io, room, playerIndex) {
     return;
   }
 
-  // Send the challenge privately to the assigned player
-  io.to(userChannel(player.user)).emit("challenge:open", {
-    challenge: {
-      _id: result.challenge._id,
-      title: result.challenge.title,
-      description: result.challenge.description,
-      category: result.challenge.category,
-      difficulty: result.challenge.difficulty,
-      hints: result.challenge.hints,
-      files: result.challenge.files,
-    },
+  emitChallenge(io, player.user, {
+    challenge: result.challenge,
     territoryIndex,
     expiresAt: result.expiresAt,
   });
@@ -251,6 +308,8 @@ async function captureTerritory(
     };
   }
 
+  // solving the flag is the end of the turn
+  await endTurnSoon(io, updatedRoom);
   await emitGameState(io, updatedRoom.code);
 
   return {
@@ -262,6 +321,7 @@ async function captureTerritory(
 
 // Award the Sudden Death win to the first player
 // whose correct submission is successfully saved.
+
 async function claimSuddenDeathWin(
   io,
   room,
@@ -270,24 +330,20 @@ async function claimSuddenDeathWin(
 ) {
   const now = new Date();
 
-  // This update is atomic. Only one contender can change
-  // the winner from null and finish the game.
-  const updatedRoom = await GameRoom.findOneAndUpdate(
+  // Atomically claim the win so only one eligible player can win.
+  const claimedRoom = await GameRoom.findOneAndUpdate(
     {
       _id: room._id,
       status: "suddenDeath",
+      "suddenDeath.active": true,
       "suddenDeath.winner": null,
       "suddenDeath.challengeId": challengeId,
-      "suddenDeath.contenders": userId,
+      "suddenDeath.eligiblePlayers": userId,
       "suddenDeath.expiresAt": { $gt: now },
     },
     {
       $set: {
         "suddenDeath.winner": userId,
-        "suddenDeath.expiresAt": null,
-        status: "finished",
-        endedAt: now,
-        winners: [userId],
       },
     },
     {
@@ -295,47 +351,43 @@ async function claimSuddenDeathWin(
     }
   );
 
-  if (!updatedRoom) {
-    // Another correct submission may have won the race,
-    // or the challenge may have expired or changed.
+  if (!claimedRoom) {
     const latestRoom = await GameRoom.findById(room._id);
 
-    if (
-      latestRoom &&
-      latestRoom.status === "finished" &&
-      String(latestRoom.suddenDeath?.winner) !== "null" &&
-      latestRoom.suddenDeath?.winner
-    ) {
-      const anotherPlayerWon =
-        String(latestRoom.suddenDeath.winner) !== String(userId);
-
-      return {
-        success: false,
-        correct: true,
-        won: false,
-        message: anotherPlayerWon
-          ? "Your flag was correct, but another player submitted first and won."
-          : "Your flag was correct, and you have already won.",
-      };
-    }
+    const winner = latestRoom?.suddenDeath?.winner;
 
     return {
       success: false,
       correct: true,
       won: false,
-      message: "Your flag was correct, but the Sudden Death challenge is no longer active.",
+      message: winner && String(winner) !== String(userId)
+        ? "Your flag was correct, but another player submitted first and won."
+        : "Your flag was correct, but the Sudden Death challenge is no longer active.",
     };
   }
 
-  // Announce the winner to everyone in the game
-  io.to(gameChannel(updatedRoom.code)).emit("game:over", {
-    winners: [userId],
-    winner: userId,
-    draw: false,
-    reason: "suddenDeath",
-  });
+  // Use the shared game-ending flow to update statistics and announce the winner.
+  const finishedRoom = await finishGame(
+    io,
+    claimedRoom,
+    "suddenDeath",
+    {
+      winners: [userId],
+      guard: {
+        "suddenDeath.winner": userId,
+        "suddenDeath.challengeId": challengeId,
+      },
+    }
+  );
 
-  await emitGameState(io, updatedRoom.code);
+  if (!finishedRoom) {
+    return {
+      success: false,
+      correct: true,
+      won: false,
+      message: "Your flag was correct, but the game could not be finalized.",
+    };
+  }
 
   return {
     success: true,
@@ -345,18 +397,26 @@ async function claimSuddenDeathWin(
   };
 }
 
+
 // Register territory-related socket events
 function registerTerritoryHandlers(io, socket) {
   socket.on(
     "challenge:submit",
-    async ({ challengeId, flag } = {}) => {
+    async ({ challengeId, flag } = {}, callback) => {
+      // Answer the submitting player both ways: the challenge:result event and the callback.
+      // ok is false only when the flag could not be checked; a wrong flag is ok with correct: false.
+      const reply = (result, ok = false) => {
+        socket.emit("challenge:result", result);
+        callback?.({ ok, ...result, error: ok ? undefined : result.message });
+      };
+
       try {
         // Get the game code from the joined socket room
         const gameCode = socket.data.code;
 
         // Validate submission data
         if (!gameCode || !challengeId || typeof flag !== "string") {
-          socket.emit("challenge:result", {
+          reply({
             challengeId,
             correct: false,
             message: "Active game room, challenge ID, and flag are required.",
@@ -372,7 +432,7 @@ function registerTerritoryHandlers(io, socket) {
 
         // Confirm that the authenticated player belongs to this room
         if (!room || !isPlayerIn(room, socket.user._id)) {
-          socket.emit("challenge:result", {
+          reply({
             challengeId,
             correct: false,
             message: "Game not found or you are not a member.",
@@ -385,7 +445,7 @@ function registerTerritoryHandlers(io, socket) {
         const rateLimit = checkFlagRateLimit(socket.user._id);
 
         if (!rateLimit.allowed) {
-          socket.emit("challenge:result", {
+          reply({
             challengeId,
             correct: false,
             status: rateLimit.status,
@@ -404,7 +464,7 @@ function registerTerritoryHandlers(io, socket) {
           flag
         );
         if (!result.valid) {
-          socket.emit("challenge:result", {
+          reply({
             challengeId,
             correct: false,
             status: result.status,
@@ -447,7 +507,7 @@ function registerTerritoryHandlers(io, socket) {
           );
 
           if (!captureResult.success) {
-            socket.emit("challenge:result", {
+            reply({
               challengeId,
               correct: false,
               message: captureResult.message,
@@ -458,17 +518,17 @@ function registerTerritoryHandlers(io, socket) {
         }
 
         // Send the result to the submitting player
-        socket.emit("challenge:result", {
+        reply({
           challengeId,
           correct: result.correct,
           message: result.correct
             ? "Correct flag! Territory captured."
             : result.message,
-        });
+        }, true);
       } catch (error) {
         console.error("Error submitting challenge flag:", error);
 
-        socket.emit("challenge:result", {
+        reply({
           challengeId,
           correct: false,
           message: "An error occurred while checking your flag.",
@@ -480,5 +540,6 @@ function registerTerritoryHandlers(io, socket) {
 
 module.exports = registerTerritoryHandlers;
 module.exports.handleLanding = handleLanding;
+module.exports.resendChallenge = resendChallenge;
 module.exports.captureTerritory = captureTerritory;
 module.exports.claimSuddenDeathWin = claimSuddenDeathWin;

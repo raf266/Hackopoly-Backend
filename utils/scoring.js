@@ -61,50 +61,24 @@ async function calculateScores(room) {
   );
 }
 
-// Determine the winner using the agreed tie-break rules
+// Determine the winners: highest score, then most coins.
+// Players still tied after that share the win.
 function determineWinners(scores) {
-  if (!scores.length) {
-    return {
-      winners: [],
-      suddenDeathRequired: false,
-    };
-  }
-
   const highestScore = Math.max(
     ...scores.map((score) => score.finalScore)
   );
 
-  let contenders = scores.filter(
+  const contenders = scores.filter(
     (score) => score.finalScore === highestScore
   );
-
-  if (contenders.length === 1) {
-    return {
-      winners: contenders.map((player) => player.user),
-      suddenDeathRequired: false,
-    };
-  }
 
   const highestCoins = Math.max(
     ...contenders.map((player) => player.coins)
   );
 
-  contenders = contenders.filter(
-    (player) => player.coins === highestCoins
-  );
-
-  if (contenders.length === 1) {
-    return {
-      winners: contenders.map((player) => player.user),
-      suddenDeathRequired: false,
-    };
-  }
-
-  return {
-    winners: [],
-    suddenDeathRequired: true,
-    contenders: contenders.map((player) => player.user),
-  };
+  return contenders
+    .filter((player) => player.coins === highestCoins)
+    .map((player) => player.user);
 }
 
 module.exports = {

@@ -26,7 +26,9 @@ const challengeSchema = new mongoose.Schema({
             'Cloud Security',
             'Log Analysis',
             'Mixed',
-            'Advanced CTF'
+            'Advanced CTF',
+            'Prompt Injection',
+            'Secrets Exposure'
         ]
     },
 
@@ -35,6 +37,13 @@ const challengeSchema = new mongoose.Schema({
         required: true,
         min: 1,
         max: 5
+    },
+
+    mode: {
+    type: String,
+    enum: ['game', 'practice'],
+    default: 'game',
+    required: true
     },
 
     flagHash: {

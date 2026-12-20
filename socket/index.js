@@ -1,11 +1,23 @@
 const jwt = require("jsonwebtoken");
 const GameRoom = require("../models/GameRoom");
-const { gameChannel, userChannel, emitGameState, isPlayerIn, switchGameChannel } = require("./helpers");
+const {
+  gameChannel,
+  userChannel,
+  emitGameState,
+  onlineUserIds,
+  emitOffline,
+  isPlayerIn,
+  switchGameChannel,
+} = require("./helpers");
+const { newTurnDeadline } = require("./turnFlow");
+const { emitSuddenDeath } = require("./suddenDeath");
 
 const registerRoomHandlers = require("./roomHandlers");
 const registerTurnHandlers = require("./turnHandlers");
 const registerTerritoryHandlers = require("./territoryHandlers"); // Member 4
+const { resendChallenge } = registerTerritoryHandlers;
 const registerDefenseHandlers = require("./defenseHandlers");
+const registerSuddenDeathHandlers = require("./suddenDeathHandlers");
 // const registerCardHandlers = require("./cardHandlers");           // Member 1
 // const registerChatHandlers = require("./chatHandlers");           // Member 2
 
@@ -33,13 +45,25 @@ function registerSocketHandlers(io) {
         if (!isPlayerIn(room, socket.user._id))
           return callback?.({ ok: false, error: "You are not in this room" });
 
-        switchGameChannel(socket, room.code); // leaves any previous game's channel
+        // The turn ran out while nobody was connected: give it a fresh start
+        const now = new Date();
+        if (room.status === "active" && (!room.turnEndsAt || room.turnEndsAt <= now)) {
+          await GameRoom.updateOne(
+            { _id: room._id, status: "active", turnEndsAt: room.turnEndsAt },
+            { $set: { turnEndsAt: newTurnDeadline() } }
+          );
+        }
+
+        await switchGameChannel(io, socket, room.code); // leaves any previous game's channel
         socket.to(gameChannel(room.code)).emit("player:online", {
           userId: socket.user._id,
           username: socket.user.username,
         });
         await emitGameState(io, room.code);
-        callback?.({ ok: true });
+        await resendChallenge(io, room, socket.user._id);
+        // back during Sudden Death: show this player the challenge again
+        if (room.status === "suddenDeath") await emitSuddenDeath(socket, room);
+        callback?.({ ok: true, online: onlineUserIds(io, room.code) });
       } catch (err) {
         console.log(err);
         callback?.({ ok: false, error: "Could not join game" });
@@ -50,9 +74,7 @@ function registerSocketHandlers(io) {
       const code = socket.data.code;
       if (!code) return;
       socket.leave(gameChannel(code));
-      socket.to(gameChannel(code)).emit("player:offline", {
-        userId: socket.user._id,
-      });
+      emitOffline(io, code, socket.user._id);
       socket.data.code = null;
     });
 
@@ -61,14 +83,13 @@ function registerSocketHandlers(io) {
     registerTurnHandlers(io, socket);
     registerTerritoryHandlers(io, socket);
     registerDefenseHandlers(io, socket);
+    registerSuddenDeathHandlers(io, socket);
     // registerCardHandlers(io, socket);
     // registerChatHandlers(io, socket);
 
     socket.on("disconnect", (reason) => {
       if (socket.data.code) {
-        socket.to(gameChannel(socket.data.code)).emit("player:offline", {
-          userId: socket.user._id,
-        });
+        emitOffline(io, socket.data.code, socket.user._id);
       }
       console.log(`Socket disconnected: ${socket.user.username} (${reason})`);
     });

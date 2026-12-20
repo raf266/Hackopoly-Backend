@@ -39,6 +39,15 @@ const userSchema = new mongoose.Schema(
         default: 0,
         min: 0
       }},
+    // how the avatar circle looks: a colour, and a game token or '' for initials
+    avatarColor: {
+      type: String,
+      default: "#c4f04d"
+    },
+    avatarToken: {
+      type: String,
+      default: ""
+    },
        isAdmin: {
       type: Boolean,
       default: false

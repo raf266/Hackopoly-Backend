@@ -10,7 +10,8 @@ const assignChallenge = async (
     playerIndex,
     territoryIndex,
     category,
-    difficulty
+    difficulty,
+    square // the board square the player is on (not the same as territoryIndex)
 ) => {
 
     const player = room.players[playerIndex];
@@ -20,7 +21,7 @@ const assignChallenge = async (
         !player ||
         player.turnOrder !== room.currentTurn ||
         !room.turnRolled ||
-        player.position !== territoryIndex
+        player.position !== square
     ) {
         return null;
     }
@@ -34,8 +35,11 @@ const assignChallenge = async (
         return null;
     }
 
+    // an Insider Tip card adds its seconds to this challenge, then is used up
+    const bonusTime = player.bonusTime || 0;
+
     const expiresAt = new Date(
-        Date.now() + CHALLENGE_DURATION
+        Date.now() + CHALLENGE_DURATION + bonusTime * 1000
     );
 
     const updatedRoom = await GameRoom.findOneAndUpdate(
@@ -47,7 +51,8 @@ const assignChallenge = async (
             turnRolled: true,
             'pendingChallenge.challengeId': null,
             [`players.${playerIndex}.user`]: player.user,
-            [`players.${playerIndex}.position`]: territoryIndex
+            [`players.${playerIndex}.position`]: square,
+            ...(bonusTime && { [`players.${playerIndex}.bonusTime`]: bonusTime })
         },
         {
             $set: {
@@ -59,7 +64,8 @@ const assignChallenge = async (
                 },
                 turnEndsAt: new Date(
                     expiresAt.getTime() + AFTER_CHALLENGE_MS
-                )
+                ),
+                ...(bonusTime && { [`players.${playerIndex}.bonusTime`]: 0 })
             }
         },
         {

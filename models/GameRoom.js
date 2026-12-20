@@ -85,10 +85,10 @@ const gameRoomSchema = new mongoose.Schema(
       trim: true,
     },
     status: {
-      type: String,
-      enum: ["waiting", "active", "finished"],
-      default: "waiting",
-    },
+     type: String,
+     enum: ["waiting", "active", "suddenDeath", "finished"],
+     default: "waiting",
+   },
     currentTurn: {
       type: Number,
       default: 0,
@@ -154,6 +154,36 @@ const gameRoomSchema = new mongoose.Schema(
         ref: "User",
       },
     ],
+  suddenDeath: {
+   contenders: [
+     {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+     },
+  ],
+   challengeId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Challenge",
+    default: null,
+  },
+   expiresAt: {
+    type: Date,
+    default: null,
+  },
+   winner: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+    default: null,
+  },
+   startedAt: {
+    type: Date,
+    default: null,
+  },
+  attempt: {
+  type: Number,
+  default: 0,
+},
+},
     startedAt: {
       type: Date,
     },

@@ -232,6 +232,26 @@ Use uppercase letters.`,
                     'Then move each letter three positions backwards.'
                 ],
                 files: []
+            },
+            {title: 'Base64 Recovery',
+             description: `An encoded message was intercepted:
+
+RkxBR3tORVRXT1JLfQ==
+
+Decode the Base64 message to recover the flag.
+
+Format: FLAG{ANSWER}
+
+Use uppercase letters.`,
+                category: 'Advanced CTF',
+                difficulty: 5,
+                flagHash: await hashFlag('FLAG{NETWORK}'),
+                dynamicFlag: false,
+                hints: [
+                    'The message is encoded using Base64.',
+                    'Decode the string to reveal the flag.'
+                ],
+                files: []
             }
         ];
 

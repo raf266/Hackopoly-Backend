@@ -1,6 +1,62 @@
-
 const validateChallenge = (gameRoom, userId, challengeId) => {
+    // Sudden Death validation
+    if (gameRoom.status === 'suddenDeath') {
+        const suddenDeath = gameRoom.suddenDeath;
 
+        if (!suddenDeath || !suddenDeath.challengeId) {
+            return {
+                valid: false,
+                status: 400,
+                message: 'No Sudden Death challenge is available'
+            };
+        }
+
+        if (suddenDeath.winner) {
+            return {
+                valid: false,
+                status: 409,
+                message: 'Sudden Death already has a winner'
+            };
+        }
+
+        const isContender = suddenDeath.contenders.some(
+            (contender) => String(contender) === String(userId)
+        );
+
+        if (!isContender) {
+            return {
+                valid: false,
+                status: 403,
+                message: 'You are not a Sudden Death contender'
+            };
+        }
+
+        if (String(suddenDeath.challengeId) !== String(challengeId)) {
+            return {
+                valid: false,
+                status: 400,
+                message: 'Invalid Sudden Death challenge'
+            };
+        }
+
+        if (
+            !suddenDeath.expiresAt ||
+            Date.now() >= new Date(suddenDeath.expiresAt).getTime()
+        ) {
+            return {
+                valid: false,
+                status: 410,
+                message: 'Sudden Death challenge time has expired'
+            };
+        }
+
+        return {
+            valid: true,
+            suddenDeath: true
+        };
+    }
+
+    // Normal challenge validation
     if (gameRoom.status !== 'active') {
         return {
             valid: false,
@@ -47,7 +103,8 @@ const validateChallenge = (gameRoom, userId, challengeId) => {
     }
 
     return {
-        valid: true
+        valid: true,
+        suddenDeath: false
     };
 };
 

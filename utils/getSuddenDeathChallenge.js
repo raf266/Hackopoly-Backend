@@ -2,6 +2,7 @@ const Challenge = require('../models/Challenge');
 
 const getSuddenDeathChallenge = async (excludedChallengeIds = []) => {
     const challenges = await Challenge.find({
+        mode: { $in: ['game', null] },
         category: 'Advanced CTF',
         difficulty: 5,
         dynamicFlag: false,

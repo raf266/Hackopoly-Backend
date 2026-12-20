@@ -126,6 +126,10 @@ const gameRoomSchema = new mongoose.Schema(
       territoryIndex: { type: Number, default: null },
       expiresAt: { type: Date, default: null },
     },
+    assignedChallengeIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Challenge",
+    }],
     round: {
       type: Number,
       default: 1,

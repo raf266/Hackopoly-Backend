@@ -1,35 +1,35 @@
-
 const router = require('express').Router();
 const mongoose = require('mongoose');
-
 const Challenge = require('../models/Challenge');
 const Submission = require('../models/Submission');
-
 const getChallengeFor = require('../utils/getChallengeFor');
 const { verifyFlag } = require('../utils/flags');
 const { flagLimiter } = require('../middleware/rateLimiters');
-
 const verifyToken = require('../middleware/verifyToken');
 
 router.use(verifyToken);
 
-
+// Get all practice challenges
 router.get('/', async (req, res) => {
     try {
-        const challenges = await Challenge.find().select('-flagHash');
+        const challenges = await Challenge.find({
+            mode: 'practice',
+            dynamicFlag: false
+        }).select('-flagHash');
 
         res.status(200).json(challenges);
-
     } catch (error) {
-        res.status(500).json({message: 'Failed to retrieve challenges'});
+        console.error('Failed to retrieve practice challenges:', error);
+        res.status(500).json({
+            message: 'Failed to retrieve challenges'
+        });
     }
 });
 
-
-
+// Get a random practice challenge
 router.get('/random', async (req, res) => {
     try {
-        const { category, difficulty } = req.query;
+        const { category, difficulty, exclude = '' } = req.query;
         const level = Number(difficulty);
 
         if (
@@ -44,9 +44,33 @@ router.get('/random', async (req, res) => {
             });
         }
 
+        if (typeof exclude !== 'string') {
+            return res.status(400).json({
+                message: 'Invalid excluded challenge IDs'
+            });
+        }
+
+        const excludedChallengeIds = exclude
+            .split(',')
+            .map((id) => id.trim())
+            .filter(Boolean);
+
+        if (
+            excludedChallengeIds.length > 100 ||
+            !excludedChallengeIds.every(
+                (id) => mongoose.isValidObjectId(id)
+            )
+        ) {
+            return res.status(400).json({
+                message: 'Invalid excluded challenge IDs'
+            });
+        }
+
         const challenge = await getChallengeFor(
             category,
-            level
+            level,
+            'practice',
+            excludedChallengeIds
         );
 
         if (!challenge) {
@@ -56,16 +80,15 @@ router.get('/random', async (req, res) => {
         }
 
         res.status(200).json(challenge);
-
     } catch (error) {
+        console.error('Failed to retrieve random challenge:', error);
         res.status(500).json({
             message: 'Failed to retrieve challenge'
         });
     }
 });
 
-
-
+// Get a specific practice challenge
 router.get('/:challengeId', async (req, res) => {
     try {
         const { challengeId } = req.params;
@@ -76,9 +99,11 @@ router.get('/:challengeId', async (req, res) => {
             });
         }
 
-        const challenge = await Challenge.findById(
-            challengeId
-        ).select('-flagHash');
+        const challenge = await Challenge.findOne({
+            _id: challengeId,
+            mode: 'practice',
+            dynamicFlag: false
+        }).select('-flagHash');
 
         if (!challenge) {
             return res.status(404).json({
@@ -87,15 +112,15 @@ router.get('/:challengeId', async (req, res) => {
         }
 
         res.status(200).json(challenge);
-
     } catch (error) {
+        console.error('Failed to retrieve challenge:', error);
         res.status(500).json({
             message: 'Failed to retrieve challenge'
         });
     }
 });
 
-
+// Submit a practice flag
 router.post('/:challengeId/submit', flagLimiter, async (req, res) => {
     try {
         const { challengeId } = req.params;
@@ -103,7 +128,7 @@ router.post('/:challengeId/submit', flagLimiter, async (req, res) => {
 
         if (gameId != null) {
             return res.status(400).json({
-                message: 'Multiplayer submissions are not supported yet'
+                message: 'Multiplayer submissions are not supported through this endpoint'
             });
         }
 
@@ -119,19 +144,15 @@ router.post('/:challengeId/submit', flagLimiter, async (req, res) => {
             });
         }
 
-        const challenge = await Challenge.findById(
-            challengeId
-        ).select('+flagHash');
+        const challenge = await Challenge.findOne({
+            _id: challengeId,
+            mode: 'practice',
+            dynamicFlag: false
+        }).select('+flagHash');
 
         if (!challenge) {
             return res.status(404).json({
                 message: 'Challenge not found'
-            });
-        }
-
-        if (challenge.dynamicFlag) {
-            return res.status(400).json({
-                message: 'Dynamic flags are not supported yet'
             });
         }
 
@@ -153,8 +174,8 @@ router.post('/:challengeId/submit', flagLimiter, async (req, res) => {
                 ? 'Correct flag!'
                 : 'Incorrect flag. Try again.'
         });
-
     } catch (error) {
+        console.error('Failed to submit flag:', error);
         res.status(500).json({
             message: 'Failed to submit flag'
         });

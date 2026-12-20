@@ -37,6 +37,13 @@ const challengeSchema = new mongoose.Schema({
         max: 5
     },
 
+    mode: {
+    type: String,
+    enum: ['game', 'practice'],
+    default: 'game',
+    required: true
+    },
+
     flagHash: {
         type: String,
         required: function () {

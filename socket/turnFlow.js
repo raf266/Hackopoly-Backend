@@ -76,7 +76,7 @@ async function announceGameOver(io, room) {
 // decidedBy: "suddenDeath" (pass winners: [the solver]) or "draw" (the tied players share the win).
 // `guard` adds conditions to the update, so a game is only finished once:
 // returns null if it had already finished or changed.
-async function finishGame(io, room, decidedBy, { winners, guard = {} } = {}) {
+async function finishGame(io, room, decidedBy, { winners, guard = {}, beforeAnnounce  } = {}) {
     if (room.status === "finished") return null;
 
     const sharedBy =
@@ -102,6 +102,14 @@ async function finishGame(io, room, decidedBy, { winners, guard = {} } = {}) {
     );
 
     if (!updated) return null;
+
+    if (typeof beforeAnnounce === "function") {
+        try {
+            await beforeAnnounce(updated);
+        } catch (err) {
+            console.log("beforeAnnounce failed:", err);
+        }
+    }
 
     await announceGameOver(io, updated);
     await emitGameState(io, room.code);

@@ -67,6 +67,7 @@ const verifySuddenDeathFlag = async (
         .select('+flagHash');
     if (
         !challenge ||
+        challenge.mode === 'practice' ||
         challenge.category !== 'Advanced CTF' ||
         challenge.difficulty !== 5 ||
         challenge.dynamicFlag ||

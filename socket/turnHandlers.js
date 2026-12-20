@@ -1,13 +1,23 @@
 
 const GameRoom = require("../models/GameRoom");
 const Territory = require("../models/Territory");
-const { BOARD_SIZE, BOARD_LAYOUT, START_BONUS, ALERT_CARD_MS } = require("../constants/gameRules");
+
+const {
+    BOARD_SIZE,
+    BOARD_LAYOUT,
+    START_BONUS,
+    ALERT_CARD_MS,
+} = require("../constants/gameRules");
+
 const {
     gameChannel,
+    userChannel,
     emitGameState,
     isPlayerIn,
 } = require("./helpers");
+
 const { handleLanding } = require("./territoryHandlers");
+
 const {
     NO_CHALLENGE,
     newTurnDeadline,
@@ -17,22 +27,6 @@ const {
 
 const MIN_PLAYERS = 2;
 const DICE_SIDES = 6;
-
-async function loadMyGame(socket) {
-    const code = socket.data.code;
-
-    if (!code) return { error: "Join a game first" };
-
-    const room = await GameRoom.findOne({ code });
-
-    if (!room) return { error: "Room not found" };
-
-    if (!isPlayerIn(room, socket.user._id)) {
-        return { error: "You are not in this room" };
-    }
-
-    return { room };
-}
 
 function currentPlayerIndex(room) {
     return room.players.findIndex(
@@ -50,11 +44,28 @@ function rollDice() {
     return Math.floor(Math.random() * DICE_SIDES) + 1;
 }
 
+async function loadMyGame(socket, io) {
+    const code = socket.data.code;
+
+    if (!code) return { error: "Join a game first" };
+
+    const room = await GameRoom.findOne({ code });
+
+    if (!room) return { error: "Room not found" };
+
+    if (!isPlayerIn(room, socket.user._id)) {
+        return { error: "You are not in this room" };
+    }
+
+    return { room };
+}
+
 function registerTurnHandlers(io, socket) {
-    // Start the game
+
+    // Start the game.
     socket.on("game:start", async (_data, callback) => {
         try {
-            const { room, error } = await loadMyGame(socket);
+            const { room, error } = await loadMyGame(socket, io);
 
             if (error) {
                 return callback?.({ ok: false, error });
@@ -131,10 +142,10 @@ function registerTurnHandlers(io, socket) {
         }
     });
 
-    // Roll the dice
+    // Roll the dice.
     socket.on("turn:roll", async (_data, callback) => {
         try {
-            const { room, error } = await loadMyGame(socket);
+            const { room, error } = await loadMyGame(socket, io);
 
             if (error) {
                 return callback?.({ ok: false, error });
@@ -164,7 +175,6 @@ function registerTurnHandlers(io, socket) {
             const index = currentPlayerIndex(room);
             const roll = rollDice();
 
-            // going round the board past (or onto) Start pays the bonus
             const steps = room.players[index].position + roll;
             const newPosition = steps % BOARD_SIZE;
             const passedStart = steps >= BOARD_SIZE;
@@ -185,7 +195,9 @@ function registerTurnHandlers(io, socket) {
                         [`players.${index}.position`]: newPosition,
                     },
                     ...(passedStart && {
-                        $inc: { [`players.${index}.coins`]: START_BONUS },
+                        $inc: {
+                            [`players.${index}.coins`]: START_BONUS,
+                        },
                     }),
                 },
                 { returnDocument: "after" }
@@ -205,19 +217,23 @@ function registerTurnHandlers(io, socket) {
                 startBonus: passedStart ? START_BONUS : 0,
             });
 
-            // The move is saved before handling the landing.
             try {
                 await handleLanding(io, updated, index);
             } catch (err) {
                 console.log("handleLanding failed:", err);
             }
 
-            // No challenge to solve (a toll, an alert, a square already owned...):
-            // the turn is over. With a challenge it ends when it is solved or runs out.
             const landed = await GameRoom.findById(room._id);
+
             if (landed && !landed.pendingChallenge?.challengeId) {
-                const drewCard = BOARD_LAYOUT[newPosition].type === "event";
-                await endTurnSoon(io, updated, drewCard ? ALERT_CARD_MS : undefined);
+                const drewCard =
+                    BOARD_LAYOUT[newPosition].type === "event";
+
+                await endTurnSoon(
+                    io,
+                    updated,
+                    drewCard ? ALERT_CARD_MS : undefined
+                );
             }
 
             await emitGameState(io, room.code);
@@ -236,10 +252,10 @@ function registerTurnHandlers(io, socket) {
         }
     });
 
-    // End the current turn
+    // End the current turn.
     socket.on("turn:end", async (_data, callback) => {
         try {
-            const { room, error } = await loadMyGame(socket);
+            const { room, error } = await loadMyGame(socket, io);
 
             if (error) {
                 return callback?.({ ok: false, error });
@@ -298,10 +314,10 @@ function registerTurnHandlers(io, socket) {
         }
     });
 
-    // Let a player close their open challenge without waiting for the timer.
+    // Let a player close their open normal challenge.
     socket.on("challenge:giveUp", async (_data, callback) => {
         try {
-            const { room, error } = await loadMyGame(socket);
+            const { room, error } = await loadMyGame(socket, io);
 
             if (error) {
                 return callback?.({ ok: false, error });
@@ -332,7 +348,6 @@ function registerTurnHandlers(io, socket) {
                 userId: socket.user._id,
             });
 
-            // giving up is the end of the turn
             await endTurnSoon(io, updated);
 
             await emitGameState(io, room.code);

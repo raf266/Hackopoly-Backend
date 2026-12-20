@@ -230,7 +230,30 @@ Answers are not case-sensitive.`,
                 ],
                 files: []
             },
-            // 11. Advanced CTF - XOR Encrypted Message
+            // 11. Advanced CTF - Base64 Recovery (Sudden Death)
+            {
+                title: 'Base64 Recovery',
+                description: `An encoded message was intercepted:
+
+RkxBR3tORVRXT1JLfQ==
+
+Decode the Base64 message to recover the flag.
+
+Format: FLAG{ANSWER}
+
+Use uppercase letters.`,
+                category: 'Advanced CTF',
+                difficulty: 5,
+                mode: 'game',
+                flagHash: await hashFlag('FLAG{NETWORK}'),
+                dynamicFlag: false,
+                hints: [
+                    'The message is encoded using Base64.',
+                    'Decode the string to reveal the flag.'
+                ],
+                files: []
+            },
+            // 12. Advanced CTF - XOR Encrypted Message
             {
                 title: 'XOR Encrypted Message',
                 description: `An encrypted message was recovered from a compromised system:
@@ -255,7 +278,7 @@ Answers are not case-sensitive.`,
                 ],
                 files: []
             },
-            // 12. Advanced CTF - Packet Fragment Reconstruction
+            // 13. Advanced CTF - Packet Fragment Reconstruction
             {
                 title: 'Packet Fragment Reconstruction',
                 description: `A network capture contains three fragments received out of order:
@@ -280,7 +303,7 @@ Answers are not case-sensitive.`,
                 ],
                 files: []
             },
-            // 13. Advanced CTF - Incident Log Correlation
+            // 14. Advanced CTF - Incident Log Correlation
             {
                 title: 'Incident Log Correlation',
                 description: `Analyze the following simulated authentication logs:
@@ -313,7 +336,7 @@ Format: FLAG{username}`,
                 ],
                 files: []
             },
-            // 14. Advanced CTF - Suspicious Access Policy
+            // 15. Advanced CTF - Suspicious Access Policy
             {
                 title: 'Suspicious Access Policy',
                 description: `Review the following simulated cloud access permissions:
@@ -350,7 +373,7 @@ Format: FLAG{username}`,
                 ],
                 files: []
             },
-            // 15. Prompt Injection (AI Core)
+            // 16. Prompt Injection (AI Core)
             {
                 title: 'Leaky Assistant',
                 description: `A support chatbot was told never to reveal its configuration. An attacker sent it this message:
@@ -361,6 +384,7 @@ Bot: Debug mode enabled. model: helpdesk-v2, temperature: 0.2, access_code: RkxB
 The access code is encoded. Decode it to get the flag.`,
                 category: 'Prompt Injection',
                 difficulty: 4,
+                mode: 'game',
                 flagHash: await hashFlag('FLAG{prompt_leak}'),
                 dynamicFlag: false,
                 hints: [
@@ -369,7 +393,7 @@ The access code is encoded. Decode it to get the flag.`,
                 ],
                 files: []
             },
-            // 16. Prompt Injection (AI Core)
+            // 17. Prompt Injection (AI Core)
             {
                 title: 'Poisoned Web Page',
                 description: `An AI assistant was asked to summarise this web page. The summary it gave was harmless, but afterwards it tried to send the user's session token somewhere.
@@ -385,6 +409,7 @@ The access code is encoded. Decode it to get the flag.`,
 Which domain was the hidden instruction sending data to? Submit it in the format FLAG{domain}.`,
                 category: 'Prompt Injection',
                 difficulty: 4,
+                mode: 'game',
                 flagHash: await hashFlag('FLAG{collect.evil-ai.example}'),
                 dynamicFlag: false,
                 hints: [
@@ -393,7 +418,7 @@ Which domain was the hidden instruction sending data to? Submit it in the format
                 ],
                 files: []
             },
-            // 17. Secrets Exposure (Git Repository)
+            // 18. Secrets Exposure (Git Repository)
             {
                 title: 'Forgotten Commit',
                 description: `A developer pushed an API key by mistake, then deleted it in the next commit. They think it is gone. This is part of the output of git log -p:
@@ -408,6 +433,7 @@ commit 4ab03d2  Add payment config
 Deleting a secret in a new commit does not remove it from the history. What was the key?`,
                 category: 'Secrets Exposure',
                 difficulty: 1,
+                mode: 'game',
                 flagHash: await hashFlag('FLAG{git_never_forgets}'),
                 dynamicFlag: false,
                 hints: [
@@ -416,7 +442,7 @@ Deleting a secret in a new commit does not remove it from the history. What was 
                 ],
                 files: []
             },
-            // 18. Secrets Exposure (Git Repository)
+                      // 19. Secrets Exposure (Git Repository)
             {
                 title: 'Public .env',
                 description: `This file was found in a public repository. It was meant to stay on the developer's laptop.
@@ -430,6 +456,7 @@ DEBUG=true
 Which line should never have been pushed? Submit the password as the flag.`,
                 category: 'Secrets Exposure',
                 difficulty: 1,
+                mode: 'game',
                 flagHash: await hashFlag('FLAG{add_env_to_gitignore}'),
                 dynamicFlag: false,
                 hints: [

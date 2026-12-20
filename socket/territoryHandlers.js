@@ -1,4 +1,3 @@
-
 const Territory = require("../models/Territory");
 const GameRoom = require("../models/GameRoom");
 const Challenge = require("../models/Challenge");
@@ -8,6 +7,7 @@ const checkFlagRateLimit = require("../utils/socketRateLimiter");
 const verifyGameFlag = require("../utils/verifyGameFlag");
 
 const {
+  gameChannel,
   userChannel,
   emitGameState,
   isPlayerIn,
@@ -19,8 +19,7 @@ const {
   BOARD_LAYOUT,
 } = require("../constants/gameRules");
 const { triggerSecurityEvent, sendToQuarantine } = require("./specialSquares");
-const { endTurnSoon } = require("./turnFlow");
-
+const { endTurnSoon, finishGame } = require("./turnFlow");
 // Challenge difficulty for each territory number (its boardIndex)
 const TERRITORY_DIFFICULTIES = {
   0: 1,
@@ -213,7 +212,7 @@ async function handleLanding(io, room, playerIndex) {
   await emitGameState(io, room.code);
 }
 
-// Capture a territory after a correct flag submission
+// Capture a territory after a correct normal challenge submission
 async function captureTerritory(
   io,
   room,
@@ -320,6 +319,84 @@ async function captureTerritory(
   };
 }
 
+// Award the Sudden Death win to the first player
+// whose correct submission is successfully saved.
+
+async function claimSuddenDeathWin(
+  io,
+  room,
+  userId,
+  challengeId
+) {
+  const now = new Date();
+
+  // Atomically claim the win so only one eligible player can win.
+  const claimedRoom = await GameRoom.findOneAndUpdate(
+    {
+      _id: room._id,
+      status: "suddenDeath",
+      "suddenDeath.active": true,
+      "suddenDeath.winner": null,
+      "suddenDeath.challengeId": challengeId,
+      "suddenDeath.eligiblePlayers": userId,
+      "suddenDeath.expiresAt": { $gt: now },
+    },
+    {
+      $set: {
+        "suddenDeath.winner": userId,
+      },
+    },
+    {
+      returnDocument: "after",
+    }
+  );
+
+  if (!claimedRoom) {
+    const latestRoom = await GameRoom.findById(room._id);
+
+    const winner = latestRoom?.suddenDeath?.winner;
+
+    return {
+      success: false,
+      correct: true,
+      won: false,
+      message: winner && String(winner) !== String(userId)
+        ? "Your flag was correct, but another player submitted first and won."
+        : "Your flag was correct, but the Sudden Death challenge is no longer active.",
+    };
+  }
+
+  // Use the shared game-ending flow to update statistics and announce the winner.
+  const finishedRoom = await finishGame(
+    io,
+    claimedRoom,
+    "suddenDeath",
+    {
+      winners: [userId],
+      guard: {
+        "suddenDeath.winner": userId,
+        "suddenDeath.challengeId": challengeId,
+      },
+    }
+  );
+
+  if (!finishedRoom) {
+    return {
+      success: false,
+      correct: true,
+      won: false,
+      message: "Your flag was correct, but the game could not be finalized.",
+    };
+  }
+
+  return {
+    success: true,
+    correct: true,
+    won: true,
+    message: "Correct flag! You won Sudden Death and the game!",
+  };
+}
+
 
 // Register territory-related socket events
 function registerTerritoryHandlers(io, socket) {
@@ -386,7 +463,6 @@ function registerTerritoryHandlers(io, socket) {
           challengeId,
           flag
         );
-
         if (!result.valid) {
           reply({
             challengeId,
@@ -398,7 +474,29 @@ function registerTerritoryHandlers(io, socket) {
           return;
         }
 
-        // Capture the territory only if the flag is correct
+        // Handle a correct Sudden Death submission separately.
+        // It must not capture a territory.
+        if (result.suddenDeath && result.correct) {
+          const winResult = await claimSuddenDeathWin(
+            io,
+            room,
+            socket.user._id,
+            challengeId
+          );
+
+          socket.emit("challenge:result", {
+            challengeId,
+            correct: true,
+            suddenDeath: true,
+            won: winResult.won,
+            message: winResult.message,
+          });
+
+          return;
+        }
+
+        // Normal challenge: capture the territory only
+        // if the submitted flag is correct.
         if (result.correct) {
           const captureResult = await captureTerritory(
             io,
@@ -440,9 +538,8 @@ function registerTerritoryHandlers(io, socket) {
   );
 }
 
-
-
 module.exports = registerTerritoryHandlers;
 module.exports.handleLanding = handleLanding;
 module.exports.resendChallenge = resendChallenge;
 module.exports.captureTerritory = captureTerritory;
+module.exports.claimSuddenDeathWin = claimSuddenDeathWin;

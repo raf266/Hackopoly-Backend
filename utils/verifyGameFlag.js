@@ -39,10 +39,22 @@ const verifyGameFlag = async (
         (player) => String(player.user) === String(userId)
     );
 
+    if (!player) {
+        return {
+            valid: false,
+            status: 403,
+            message: 'Player not found in this game'
+        };
+    }
+
+    // Normal games require the active player to submit.
+    // Sudden Death allows any eligible contender to submit.
     if (
-        !player ||
-        player.turnOrder !== room.currentTurn ||
-        !room.turnRolled
+        room.status === 'active' &&
+        (
+            player.turnOrder !== room.currentTurn ||
+            !room.turnRolled
+        )
     ) {
         return {
             valid: false,
@@ -51,6 +63,18 @@ const verifyGameFlag = async (
         };
     }
 
+    if (
+        room.status !== 'active' &&
+        room.status !== 'suddenDeath'
+    ) {
+        return {
+            valid: false,
+            status: 400,
+            message: 'Game is not accepting challenge submissions'
+        };
+    }
+
+    // Validate normal or Sudden Death challenge ownership.
     const validation = validateChallenge(
         room,
         userId,
@@ -74,6 +98,7 @@ const verifyGameFlag = async (
 
     let correct;
 
+    // Dynamic flags are generated separately for each player.
     if (challenge.dynamicFlag) {
         correct = verifyDynamicFlag(
             flag,
@@ -88,10 +113,15 @@ const verifyGameFlag = async (
         );
     }
 
-    // Recheck the timer after flag verification
+    // Use the correct timer depending on the challenge type.
+    const expiresAt = validation.suddenDeath
+        ? room.suddenDeath.expiresAt
+        : room.pendingChallenge.expiresAt;
+
+    // Recheck the timer after flag verification.
     if (
-        Date.now() >=
-        new Date(room.pendingChallenge.expiresAt).getTime()
+        !expiresAt ||
+        Date.now() >= new Date(expiresAt).getTime()
     ) {
         return {
             valid: false,
@@ -100,7 +130,7 @@ const verifyGameFlag = async (
         };
     }
 
-    // Record the flag submission
+    // Record the flag submission.
     await Submission.create({
         userId: userId,
         challengeId: challenge._id,
@@ -111,8 +141,11 @@ const verifyGameFlag = async (
     return {
         valid: true,
         correct,
-        expiresAt: room.pendingChallenge.expiresAt,
-        territoryIndex: room.pendingChallenge.territoryIndex,
+        suddenDeath: validation.suddenDeath,
+        expiresAt,
+        territoryIndex: validation.suddenDeath
+            ? null
+            : room.pendingChallenge.territoryIndex,
         round: room.round,
         currentTurn: room.currentTurn,
         message: correct

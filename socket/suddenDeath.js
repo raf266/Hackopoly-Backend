@@ -1,14 +1,10 @@
+
 const GameRoom = require("../models/GameRoom");
 const Challenge = require("../models/Challenge");
 const { SUDDEN_DEATH_MS } = require("../constants/gameRules");
 const { gameChannel, emitGameState } = require("./helpers");
 
-// Sudden Death: when the last round ends in a tie, the tied players race to solve one
-// challenge. Nobody solves it in time: a second one. Nobody solves that: a draw.
-// advanceTurn (turnFlow.js) starts it, gameTimers.js runs out the clock,
-// and finishGame (turnFlow.js) ends it.
-
-// The room's suddenDeath field for a first attempt
+// Create the first Sudden Death attempt.
 function firstAttempt(challenge, tiedPlayers) {
     return {
         active: true,
@@ -21,16 +17,20 @@ function firstAttempt(challenge, tiedPlayers) {
     };
 }
 
-// Tell players about the current attempt. `to` is a socket (one player coming back)
-// or io.to(channel) (everyone). Pass the challenge if it is already loaded.
+// Send the Sudden Death challenge to players.
 async function emitSuddenDeath(to, room, challenge) {
     const sd = room.suddenDeath;
-    const shown = challenge || (await Challenge.findById(sd.challengeId).select("-flagHash"));
+
+    const shown =
+        challenge ||
+        (await Challenge.findById(sd.challengeId).select("-flagHash"));
+
     if (!shown) return;
 
-    to.emit("suddenDeath:start", {
+    const payload = {
         challenge: {
             _id: shown._id,
+            id: shown._id,
             title: shown.title,
             description: shown.description,
             category: shown.category,
@@ -41,29 +41,57 @@ async function emitSuddenDeath(to, room, challenge) {
         eligiblePlayers: sd.eligiblePlayers,
         expiresAt: sd.expiresAt,
         attempt: sd.attempt,
-    });
+        suddenDeath: true,
+        territoryIndex: null,
+    };
+
+    // Preserve the shared event used by the team.
+    to.emit("suddenDeath:start", payload);
+
+    // Notify the frontend using its existing challenge listener.
+    to.emit("challenge:open", payload);
 }
 
-// Nobody solved the first challenge in time: open a second one.
-// Returns null if the first attempt had already been handled.
+// Start the second attempt when the first challenge expires.
 async function startSecondAttempt(io, room, challenge) {
     const updated = await GameRoom.findOneAndUpdate(
-        { _id: room._id, status: "suddenDeath", "suddenDeath.attempt": 1 },
+        {
+            _id: room._id,
+            status: "suddenDeath",
+            "suddenDeath.attempt": 1,
+        },
         {
             $set: {
                 "suddenDeath.attempt": 2,
                 "suddenDeath.challengeId": challenge._id,
-                "suddenDeath.expiresAt": new Date(Date.now() + SUDDEN_DEATH_MS),
+                "suddenDeath.expiresAt": new Date(
+                    Date.now() + SUDDEN_DEATH_MS
+                ),
             },
-            $push: { "suddenDeath.usedChallengeIds": challenge._id },
+            $push: {
+                "suddenDeath.usedChallengeIds": challenge._id,
+            },
         },
-        { returnDocument: "after" }
+        {
+            returnDocument: "after",
+        }
     );
+
     if (!updated) return null;
 
-    await emitSuddenDeath(io.to(gameChannel(room.code)), updated, challenge);
+    await emitSuddenDeath(
+        io.to(gameChannel(room.code)),
+        updated,
+        challenge
+    );
+
     await emitGameState(io, room.code);
+
     return updated;
 }
 
-module.exports = { firstAttempt, emitSuddenDeath, startSecondAttempt };
+module.exports = {
+    firstAttempt,
+    emitSuddenDeath,
+    startSecondAttempt,
+};

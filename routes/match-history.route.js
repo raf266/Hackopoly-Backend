@@ -25,25 +25,24 @@ router.get("/:id/matches", verifyToken, async (req, res) => {
     }
 
     const matches = await GameRoom.find({
-      "players.userId": playerId,
+      "players.user": playerId,
       status: "finished"
     })
-      .select("roomCode players winnerId endedAt")
+      .select("code players winners endedAt")
       .sort({ endedAt: -1 });
 
     const matchHistory = matches.map((match) => {
       const player = match.players.find(
-        (item) => String(item.userId) === String(playerId)
+        (item) => String(item.user) === String(playerId)
       );
 
       return {
         matchId: match._id,
-        roomCode: match.roomCode,
-        result:
-          String(match.winnerId) === String(playerId)
-            ? "Won"
-            : "Lost",
-        score: player?.score || 0,
+        roomCode: match.code,
+        result: match.winners.some((w) => String(w) === String(playerId))
+          ? "Won"
+          : "Lost",
+        score: player?.finalScore || 0,
         coins: player?.coins || 0,
         finishedAt: match.endedAt
       };

@@ -1,7 +1,7 @@
 
 const GameRoom = require("../models/GameRoom");
 const Territory = require("../models/Territory");
-const { TOTAL_TERRITORIES } = require("../constants/gameRules");
+const { BOARD_SIZE, BOARD_LAYOUT, START_BONUS, ALERT_CARD_MS } = require("../constants/gameRules");
 const {
     gameChannel,
     emitGameState,
@@ -12,10 +12,10 @@ const {
     NO_CHALLENGE,
     newTurnDeadline,
     advanceTurn,
+    endTurnSoon,
 } = require("./turnFlow");
 
 const MIN_PLAYERS = 2;
-const BOARD_SIZE = TOTAL_TERRITORIES;
 const DICE_SIDES = 6;
 
 async function loadMyGame(socket) {
@@ -164,8 +164,10 @@ function registerTurnHandlers(io, socket) {
             const index = currentPlayerIndex(room);
             const roll = rollDice();
 
-            const newPosition =
-                (room.players[index].position + roll) % BOARD_SIZE;
+            // going round the board past (or onto) Start pays the bonus
+            const steps = room.players[index].position + roll;
+            const newPosition = steps % BOARD_SIZE;
+            const passedStart = steps >= BOARD_SIZE;
 
             const updated = await GameRoom.findOneAndUpdate(
                 {
@@ -182,6 +184,9 @@ function registerTurnHandlers(io, socket) {
                         turnEndsAt: newTurnDeadline(),
                         [`players.${index}.position`]: newPosition,
                     },
+                    ...(passedStart && {
+                        $inc: { [`players.${index}.coins`]: START_BONUS },
+                    }),
                 },
                 { returnDocument: "after" }
             );
@@ -197,6 +202,7 @@ function registerTurnHandlers(io, socket) {
                 userId: socket.user._id,
                 roll,
                 position: newPosition,
+                startBonus: passedStart ? START_BONUS : 0,
             });
 
             // The move is saved before handling the landing.
@@ -204,6 +210,14 @@ function registerTurnHandlers(io, socket) {
                 await handleLanding(io, updated, index);
             } catch (err) {
                 console.log("handleLanding failed:", err);
+            }
+
+            // No challenge to solve (a toll, an alert, a square already owned...):
+            // the turn is over. With a challenge it ends when it is solved or runs out.
+            const landed = await GameRoom.findById(room._id);
+            if (landed && !landed.pendingChallenge?.challengeId) {
+                const drewCard = BOARD_LAYOUT[newPosition].type === "event";
+                await endTurnSoon(io, updated, drewCard ? ALERT_CARD_MS : undefined);
             }
 
             await emitGameState(io, room.code);
@@ -317,6 +331,9 @@ function registerTurnHandlers(io, socket) {
             io.to(gameChannel(room.code)).emit("challenge:gaveUp", {
                 userId: socket.user._id,
             });
+
+            // giving up is the end of the turn
+            await endTurnSoon(io, updated);
 
             await emitGameState(io, room.code);
 

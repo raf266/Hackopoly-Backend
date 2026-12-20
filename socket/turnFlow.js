@@ -1,7 +1,7 @@
 const GameRoom = require("../models/GameRoom");
 const User = require("../models/User");
 const Submission = require("../models/Submission");
-const { TURN_MS, XP_REWARDS } = require("../constants/gameRules");
+const { TURN_MS, AUTO_END_MS, XP_REWARDS } = require("../constants/gameRules");
 const { gameChannel, emitGameState } = require("./helpers");
 const { calculateScores, determineWinners } = require("../utils/scoring");
 const getSuddenDeathChallenge = require("../utils/getSuddenDeathChallenge");
@@ -228,4 +228,28 @@ async function advanceTurn(io, room, guard = {}) {
     return updated;
 }
 
-module.exports = { NO_CHALLENGE, newTurnDeadline, advanceTurn, finishGame };
+// End this turn by itself in `delay` ms: the player has nothing left to do.
+// The deadline moves up too, so the turn timer still ends it if this server restarts.
+// Does nothing if the turn already changed.
+async function endTurnSoon(io, room, delay = AUTO_END_MS) {
+    const { _id, currentTurn, round } = room;
+    const moved = await GameRoom.findOneAndUpdate(
+        { _id, status: "active", currentTurn, round, turnRolled: true },
+        { $set: { turnEndsAt: new Date(Date.now() + delay) } },
+        { returnDocument: "after" }
+    );
+
+    if (!moved) return;
+
+    setTimeout(async () => {
+        try {
+            const fresh = await GameRoom.findById(_id);
+            if (!fresh || fresh.currentTurn !== currentTurn || fresh.round !== round) return;
+            await advanceTurn(io, fresh, { turnRolled: true });
+        } catch (err) {
+            console.log("Ending the turn failed:", err);
+        }
+    }, delay).unref();
+}
+
+module.exports = { NO_CHALLENGE, newTurnDeadline, advanceTurn, endTurnSoon, finishGame };

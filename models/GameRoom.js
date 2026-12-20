@@ -36,6 +36,11 @@ const playerStateSchema = new mongoose.Schema({
         type: Boolean,
         default: false,
     },
+    // Insider Tip card: seconds added to this player's next challenge
+    bonusTime: {
+        type: Number,
+        default: 0,
+    },
     finalScore: {
         type: Number,
         default: 0,

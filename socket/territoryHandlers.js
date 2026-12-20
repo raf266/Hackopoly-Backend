@@ -16,9 +16,12 @@ const {
 const {
   TOLL_PERCENTAGE,
   MINIMUM_TOLL,
+  BOARD_LAYOUT,
 } = require("../constants/gameRules");
+const { triggerSecurityEvent, sendToQuarantine } = require("./specialSquares");
+const { endTurnSoon } = require("./turnFlow");
 
-// Challenge difficulty based on territory board position
+// Challenge difficulty for each territory number (its boardIndex)
 const TERRITORY_DIFFICULTIES = {
   0: 1,
   1: 1,
@@ -30,6 +33,8 @@ const TERRITORY_DIFFICULTIES = {
   7: 4,
   8: 4,
   9: 5,
+  10: 4, // AI Core
+  11: 1, // Git Repository
 };
 
 // Calculate the toll for an owned territory
@@ -81,13 +86,32 @@ async function resendChallenge(io, room, userId) {
   });
 }
 
-// Handle a player landing on a territory
+// Handle a player landing on a square
 async function handleLanding(io, room, playerIndex) {
   const player = room.players[playerIndex];
 
   if (!player) return;
 
-  const territoryIndex = player.position;
+  // What is on this square: a territory, a Security Alert, Breach!, Start or Quarantine
+  const square = BOARD_LAYOUT[player.position];
+
+  if (!square) return;
+
+  if (square.type === "event") {
+    await triggerSecurityEvent(io, room, playerIndex);
+    return;
+  }
+
+  if (square.type === "goToQuarantine") {
+    await sendToQuarantine(io, room, playerIndex);
+    return;
+  }
+
+  // Start and Quarantine ("just visiting"): nothing happens
+  if (square.type !== "territory") return;
+
+  // the square number and the territory number are different now
+  const territoryIndex = square.territory;
   const territoryState = room.territories[territoryIndex];
 
   if (!territoryState) return;
@@ -168,7 +192,8 @@ async function handleLanding(io, room, playerIndex) {
     playerIndex,
     territoryIndex,
     territory.category,
-    difficulty
+    difficulty,
+    player.position
   );
 
   if (!result) {
@@ -284,6 +309,8 @@ async function captureTerritory(
     };
   }
 
+  // solving the flag is the end of the turn
+  await endTurnSoon(io, updatedRoom);
   await emitGameState(io, updatedRoom.code);
 
   return {

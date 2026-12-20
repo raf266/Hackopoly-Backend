@@ -16,6 +16,9 @@ const territories = [
   { name: "Security Operations Center", category: "Log Analysis", value: 500, boardIndex: 7 },
   { name: "Data Center", category: "Mixed", value: 750, boardIndex: 8 },
   { name: "Headquarters", category: "Advanced CTF", value: 1000, boardIndex: 9 },
+  // added after the first ten, so their numbers stay the same
+  { name: "AI Core", category: "Prompt Injection", value: 850, boardIndex: 10 },
+  { name: "Git Repository", category: "Secrets Exposure", value: 150, boardIndex: 11 },
 ];
 
 async function seedTerritories() {

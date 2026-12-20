@@ -86,7 +86,9 @@ const gameRoomSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["waiting", "active", "finished"],
+      // suddenDeath: the last round ended in a tie; the tied players race to solve one challenge.
+      // Turn handlers only act when status is "active", so they are paused during it.
+      enum: ["waiting", "active", "suddenDeath", "finished"],
       default: "waiting",
     },
     currentTurn: {
@@ -164,6 +166,23 @@ const gameRoomSchema = new mongoose.Schema(
         ref: "User",
       },
     ],
+    // How the game was won: best score, most coins after a score tie,
+    // Sudden Death, or a draw the tied players share (null = not finished)
+    decidedBy: {
+      type: String,
+      enum: ["score", "coins", "suddenDeath", "draw", null],
+      default: null,
+    },
+    // The tie-breaker after the last round (see socket/suddenDeath.js)
+    suddenDeath: {
+      active: { type: Boolean, default: false },
+      challengeId: { type: mongoose.Schema.Types.ObjectId, ref: "Challenge", default: null },
+      eligiblePlayers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], // the tied players
+      expiresAt: { type: Date, default: null },
+      attempt: { type: Number, default: 0 }, // 1 or 2; a second challenge if nobody solves the first
+      usedChallengeIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Challenge" }],
+      winner: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    },
     startedAt: {
       type: Date,
     },

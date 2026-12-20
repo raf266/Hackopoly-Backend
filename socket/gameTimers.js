@@ -1,7 +1,9 @@
 const GameRoom = require("../models/GameRoom");
 const { EMPTY_ROOM_MS, FINISHED_ROOM_MS } = require("../constants/gameRules");
 const { gameChannel, onlineUserIds } = require("./helpers");
-const { advanceTurn } = require("./turnFlow");
+const { advanceTurn, finishGame } = require("./turnFlow");
+const { startSecondAttempt } = require("./suddenDeath");
+const getSuddenDeathChallenge = require("../utils/getSuddenDeathChallenge");
 
 const TURN_CHECK_MS = 5 * 1000;
 const CLEANUP_MS = 60 * 1000;
@@ -37,6 +39,38 @@ async function endExpiredTurns(io) {
     }
 }
 
+// Sudden Death challenges that ran out: the first one gets a second try,
+// the second one (or a first with no challenge left) ends in a draw.
+// Unlike turns, this runs with nobody connected, so the game always ends.
+async function endExpiredSuddenDeaths(io) {
+    const rooms = await GameRoom.find({
+        status: "suddenDeath",
+        "suddenDeath.expiresAt": { $lte: new Date() },
+    });
+
+    for (const room of rooms) {
+        try {
+            const attempt = room.suddenDeath.attempt;
+
+            if (attempt === 1) {
+                const challenge = await getSuddenDeathChallenge(
+                    room.suddenDeath.usedChallengeIds
+                );
+                if (challenge) {
+                    await startSecondAttempt(io, room, challenge);
+                    continue;
+                }
+            }
+
+            await finishGame(io, room, "draw", {
+                guard: { "suddenDeath.attempt": attempt },
+            });
+        } catch (err) {
+            console.log(`Sudden Death timeout failed for ${room.code}:`, err);
+        }
+    }
+}
+
 // Delete old finished games, and unfinished rooms that stayed empty too long.
 async function cleanUpRooms(io) {
     const now = Date.now();
@@ -47,7 +81,7 @@ async function cleanUpRooms(io) {
     });
 
     const rooms = await GameRoom.find({
-        status: { $in: ["waiting", "active"] },
+        status: { $in: ["waiting", "active", "suddenDeath"] },
     }).select("code emptySince");
 
     const occupied = [];
@@ -99,7 +133,8 @@ function repeat(job, ms) {
 
 function startGameTimers(io) {
     repeat(() => endExpiredTurns(io), TURN_CHECK_MS);
+    repeat(() => endExpiredSuddenDeaths(io), TURN_CHECK_MS);
     repeat(() => cleanUpRooms(io), CLEANUP_MS);
 }
 
-module.exports = { startGameTimers, endExpiredTurns, cleanUpRooms };
+module.exports = { startGameTimers, endExpiredTurns, endExpiredSuddenDeaths, cleanUpRooms };

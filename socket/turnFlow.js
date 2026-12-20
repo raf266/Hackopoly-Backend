@@ -4,6 +4,8 @@ const Submission = require("../models/Submission");
 const { TURN_MS, XP_REWARDS } = require("../constants/gameRules");
 const { gameChannel, emitGameState } = require("./helpers");
 const { calculateScores, determineWinners } = require("../utils/scoring");
+const getSuddenDeathChallenge = require("../utils/getSuddenDeathChallenge");
+const { firstAttempt, emitSuddenDeath } = require("./suddenDeath");
 
 const NO_CHALLENGE = {
     challengeId: null,
@@ -55,7 +57,60 @@ async function recordResults(room) {
     );
 }
 
-// Pass the turn to the next player, or finish the game after the last round.
+// Tell everyone the game is over and add it to every player's stats.
+// Only called by the one update that finished the game, so it runs once.
+async function announceGameOver(io, room) {
+    try {
+        await recordResults(room);
+    } catch (err) {
+        console.log("recordResults failed:", err); // the game is still over
+    }
+
+    io.to(gameChannel(room.code)).emit("game:over", {
+        winners: room.winners,
+        decidedBy: room.decidedBy,
+    });
+}
+
+// Finish a game that is still being played or in Sudden Death.
+// decidedBy: "suddenDeath" (pass winners: [the solver]) or "draw" (the tied players share the win).
+// `guard` adds conditions to the update, so a game is only finished once:
+// returns null if it had already finished or changed.
+async function finishGame(io, room, decidedBy, { winners, guard = {} } = {}) {
+    if (room.status === "finished") return null;
+
+    const sharedBy =
+        room.status === "suddenDeath" ? room.suddenDeath.eligiblePlayers : room.winners;
+    const finalWinners = winners || sharedBy;
+
+    const updated = await GameRoom.findOneAndUpdate(
+        { _id: room._id, status: room.status, ...guard },
+        {
+            $set: {
+                status: "finished",
+                endedAt: new Date(),
+                winners: finalWinners,
+                decidedBy,
+                turnEndsAt: null,
+                pendingChallenge: NO_CHALLENGE,
+                "suddenDeath.active": false,
+                "suddenDeath.expiresAt": null,
+                "suddenDeath.winner": decidedBy === "suddenDeath" ? finalWinners[0] : null,
+            },
+        },
+        { returnDocument: "after" }
+    );
+
+    if (!updated) return null;
+
+    await announceGameOver(io, updated);
+    await emitGameState(io, room.code);
+
+    return updated;
+}
+
+// Pass the turn to the next player, or end the game after the last round:
+// one winner finishes it, a tie starts Sudden Death.
 // `guard` adds conditions to the update. Returns null if the turn had already changed.
 async function advanceTurn(io, room, guard = {}) {
     const playerCount = room.players.length;
@@ -84,6 +139,7 @@ async function advanceTurn(io, room, guard = {}) {
     }
 
     const gameOver = nextRound > room.maxRounds;
+    let suddenDeathChallenge = null;
 
     if (gameOver) {
         // Calculate coins + territory values + defense upgrades.
@@ -94,10 +150,27 @@ async function advanceTurn(io, room, guard = {}) {
             updates[`players.${index}.finalScore`] = scores[index].finalScore;
         });
 
-        updates.status = "finished";
-        updates.endedAt = new Date();
-        updates.winners = determineWinners(scores);
+        const winners = determineWinners(scores);
         updates.turnEndsAt = null;
+
+        if (winners.length > 1) {
+            // Still tied after score and coins: Sudden Death, or a draw if no challenge is left
+            suddenDeathChallenge = await getSuddenDeathChallenge();
+        }
+
+        if (suddenDeathChallenge) {
+            updates.status = "suddenDeath";
+            updates.suddenDeath = firstAttempt(suddenDeathChallenge, winners);
+        } else {
+            const topScore = Math.max(...scores.map((s) => s.finalScore));
+            const scoreTie = scores.filter((s) => s.finalScore === topScore).length > 1;
+
+            updates.status = "finished";
+            updates.endedAt = new Date();
+            updates.winners = winners;
+            updates.decidedBy =
+                winners.length > 1 ? "draw" : scoreTie ? "coins" : "score";
+        }
     } else {
         updates.currentTurn = nextTurn;
         updates.round = nextRound;
@@ -123,16 +196,14 @@ async function advanceTurn(io, room, guard = {}) {
 
     if (!updated) return null;
 
-    if (gameOver) {
-        try {
-            await recordResults(updated);
-        } catch (err) {
-            console.log("recordResults failed:", err); // the game is still over
-        }
-
-        io.to(gameChannel(room.code)).emit("game:over", {
-            winners: updated.winners,
-        });
+    if (suddenDeathChallenge) {
+        await emitSuddenDeath(
+            io.to(gameChannel(room.code)),
+            updated,
+            suddenDeathChallenge
+        );
+    } else if (gameOver) {
+        await announceGameOver(io, updated);
     } else {
         const next = room.players.find((p) => p.turnOrder === nextTurn);
 
@@ -149,4 +220,4 @@ async function advanceTurn(io, room, guard = {}) {
     return updated;
 }
 
-module.exports = { NO_CHALLENGE, newTurnDeadline, advanceTurn };
+module.exports = { NO_CHALLENGE, newTurnDeadline, advanceTurn, finishGame };

@@ -23,6 +23,9 @@ const TURN_MS = 60 * 1000;
 // Extra time to end the turn after a challenge runs out
 const AFTER_CHALLENGE_MS = 30 * 1000;
 
+// How long each Sudden Death challenge stays open
+const SUDDEN_DEATH_MS = 2 * 60 * 1000;
+
 // Waiting and active rooms are deleted after being empty this long
 const EMPTY_ROOM_MS = 30 * 60 * 1000;
 // Finished games are kept this long
@@ -47,6 +50,7 @@ module.exports = {
   TIE_BREAK_RULES,
   TURN_MS,
   AFTER_CHALLENGE_MS,
+  SUDDEN_DEATH_MS,
   EMPTY_ROOM_MS,
   FINISHED_ROOM_MS,
   XP_REWARDS,

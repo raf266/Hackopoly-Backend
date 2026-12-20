@@ -27,7 +27,9 @@ const assignChallenge = async (
 
     const challenge = await getChallengeFor(
         category,
-        difficulty
+        difficulty,
+        'game',
+        room.assignedChallengeIds || []
     );
 
     if (!challenge) {
@@ -60,6 +62,9 @@ const assignChallenge = async (
                 turnEndsAt: new Date(
                     expiresAt.getTime() + AFTER_CHALLENGE_MS
                 )
+            },
+            $addToSet: {
+            assignedChallengeIds: challenge._id
             }
         },
         {

@@ -10,6 +10,7 @@ const {
   switchGameChannel,
 } = require("./helpers");
 const { newTurnDeadline } = require("./turnFlow");
+const { emitSuddenDeath } = require("./suddenDeath");
 
 const registerRoomHandlers = require("./roomHandlers");
 const registerTurnHandlers = require("./turnHandlers");
@@ -59,6 +60,8 @@ function registerSocketHandlers(io) {
         });
         await emitGameState(io, room.code);
         await resendChallenge(io, room, socket.user._id);
+        // back during Sudden Death: show this player the challenge again
+        if (room.status === "suddenDeath") await emitSuddenDeath(socket, room);
         callback?.({ ok: true, online: onlineUserIds(io, room.code) });
       } catch (err) {
         console.log(err);

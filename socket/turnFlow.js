@@ -12,6 +12,19 @@ const NO_CHALLENGE = {
     player: null,
     territoryIndex: null,
     expiresAt: null,
+    kind: "capture",
+    owner: null,
+    toll: null,
+};
+
+// nobody is choosing between paying the toll and hacking
+const NO_DECISION = {
+    player: null,
+    territoryIndex: null,
+    toll: null,
+    expiresAt: null,
+    hackDifficulty: null,
+    hackSeconds: null,
 };
 
 function newTurnDeadline() {
@@ -93,6 +106,7 @@ async function finishGame(io, room, decidedBy, { winners, guard = {}, beforeAnno
                 decidedBy,
                 turnEndsAt: null,
                 pendingChallenge: NO_CHALLENGE,
+                pendingDecision: NO_DECISION,
                 "suddenDeath.active": false,
                 "suddenDeath.expiresAt": null,
                 "suddenDeath.winner": decidedBy === "suddenDeath" ? finalWinners[0] : null,
@@ -188,6 +202,7 @@ async function advanceTurn(io, room, guard = {}) {
     updates.turnRolled = false;
     updates.lastRoll = null;
     updates.pendingChallenge = NO_CHALLENGE;
+    updates.pendingDecision = NO_DECISION;
 
     const updated = await GameRoom.findOneAndUpdate(
         {
@@ -252,4 +267,4 @@ async function endTurnSoon(io, room, delay = AUTO_END_MS) {
     }, delay).unref();
 }
 
-module.exports = { NO_CHALLENGE, newTurnDeadline, advanceTurn, endTurnSoon, finishGame };
+module.exports = { NO_CHALLENGE, NO_DECISION, newTurnDeadline, advanceTurn, endTurnSoon, finishGame };

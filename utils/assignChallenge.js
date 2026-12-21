@@ -11,7 +11,10 @@ const assignChallenge = async (
     territoryIndex,
     category,
     difficulty,
-    square // the board square the player is on (not the same as territoryIndex)
+    square, // the board square the player is on (not the same as territoryIndex)
+    // a hack (Pay or Hack) passes kind "hack", who owns it, the toll, its own time,
+    // and extra conditions/changes for the same update
+    { kind = 'capture', owner = null, toll = null, durationMs = CHALLENGE_DURATION, guard = {}, set = {} } = {}
 ) => {
 
     const player = room.players[playerIndex];
@@ -41,7 +44,7 @@ const assignChallenge = async (
     const bonusTime = player.bonusTime || 0;
 
     const expiresAt = new Date(
-        Date.now() + CHALLENGE_DURATION + bonusTime * 1000
+        Date.now() + durationMs + bonusTime * 1000
     );
 
     const updatedRoom = await GameRoom.findOneAndUpdate(
@@ -54,7 +57,8 @@ const assignChallenge = async (
             'pendingChallenge.challengeId': null,
             [`players.${playerIndex}.user`]: player.user,
             [`players.${playerIndex}.position`]: square,
-            ...(bonusTime && { [`players.${playerIndex}.bonusTime`]: bonusTime })
+            ...(bonusTime && { [`players.${playerIndex}.bonusTime`]: bonusTime }),
+            ...guard
         },
         {
             $set: {
@@ -62,12 +66,16 @@ const assignChallenge = async (
                     challengeId: challenge._id,
                     player: player.user,
                     territoryIndex,
-                    expiresAt
+                    expiresAt,
+                    kind,
+                    owner,
+                    toll
                 },
                 turnEndsAt: new Date(
                     expiresAt.getTime() + AFTER_CHALLENGE_MS
                 ),
-                ...(bonusTime && { [`players.${playerIndex}.bonusTime`]: 0 })
+                ...(bonusTime && { [`players.${playerIndex}.bonusTime`]: 0 }),
+                ...set
             },
             $addToSet: {
                 assignedChallengeIds: challenge._id

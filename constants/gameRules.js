@@ -55,6 +55,21 @@ const ALERT_CARD_MS = 4500;
 // A challenge that runs out ends the turn this long after
 const AFTER_CHALLENGE_MS = AUTO_END_MS;
 
+// Pay or Hack: landing on someone else's territory lets you pay the toll or try to steal it.
+// How long the player has to choose (then the toll is paid for them)
+const DECISION_MS = 20 * 1000;
+// A failed hack costs this many tolls
+const HACK_PENALTY_MULTIPLIER = 2;
+// Hack time: 2 minutes, minus this per defense level above 1, never under HACK_MIN_MS
+const HACK_BASE_MS = 2 * 60 * 1000;
+const HACK_TIME_CUT_MS = 15 * 1000;
+const HACK_MIN_MS = 60 * 1000;
+// At this defense level a territory can't be hacked: toll only
+const UNHACKABLE_DEFENSE_LEVEL = MAX_DEFENSE_LEVEL;
+// After a hack: the defense drops this much, and it can't be hacked back for this many rounds
+const HACK_DEFENSE_LOSS = 1;
+const HACK_PROTECTION_ROUNDS = 1;
+
 // How long each Sudden Death challenge stays open
 const SUDDEN_DEATH_MS = 2 * 60 * 1000;
 
@@ -88,6 +103,14 @@ module.exports = {
   AUTO_END_MS,
   ALERT_CARD_MS,
   AFTER_CHALLENGE_MS,
+  DECISION_MS,
+  HACK_PENALTY_MULTIPLIER,
+  HACK_BASE_MS,
+  HACK_TIME_CUT_MS,
+  HACK_MIN_MS,
+  UNHACKABLE_DEFENSE_LEVEL,
+  HACK_DEFENSE_LOSS,
+  HACK_PROTECTION_ROUNDS,
   SUDDEN_DEATH_MS,
   EMPTY_ROOM_MS,
   FINISHED_ROOM_MS,

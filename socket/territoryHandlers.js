@@ -11,6 +11,7 @@ const {
   emitGameState,
   emitChallenge,
   isPlayerIn,
+  gameChannel,
 } = require("./helpers");
 
 const { BOARD_LAYOUT } = require("../constants/gameRules");
@@ -23,6 +24,7 @@ const {
   chooseToll,
   chooseHack,
   stealTerritory,
+  payHackPenalty,
 } = require("./hackFlow");
 
 // Send a returning player their open challenge again
@@ -150,6 +152,32 @@ async function handleLanding(io, room, playerIndex) {
   });
 
   await emitGameState(io, room.code);
+}
+
+// One try: a wrong flag on a free territory closes the challenge with no capture
+async function failChallenge(io, room, userId, challengeId) {
+  const updated = await GameRoom.findOneAndUpdate(
+    {
+      _id: room._id,
+      status: "active",
+      "pendingChallenge.player": userId,
+      "pendingChallenge.challengeId": challengeId,
+      "pendingChallenge.kind": { $ne: "hack" },
+    },
+    { $set: { pendingChallenge: NO_CHALLENGE } },
+    { returnDocument: "after" }
+  );
+
+  if (!updated) return false;
+
+  io.to(gameChannel(room.code)).emit("challenge:failed", {
+    userId,
+    territory: room.pendingChallenge.territoryIndex,
+  });
+
+  await endTurnSoon(io, updated);
+  await emitGameState(io, room.code);
+  return true;
 }
 
 // Capture a territory after a correct normal challenge submission
@@ -431,9 +459,51 @@ function registerTerritoryHandlers(io, socket) {
           return;
         }
 
-        // A wrong flag just says so: the player keeps trying until the timer runs out.
+        // One try: a wrong Sudden Death flag leaves the others racing.
+        if (result.suddenDeath) {
+          reply({
+            challengeId,
+            correct: false,
+            suddenDeath: true,
+            message: "Wrong flag. That was your one try.",
+          }, true);
+
+          return;
+        }
+
+        // One try: a wrong hack flag fails the hack and pays the penalty.
+        if (!result.correct && room.pendingChallenge?.kind === "hack") {
+          const failed = await payHackPenalty(io, room, {
+            guard: {
+              "pendingChallenge.player": socket.user._id,
+              "pendingChallenge.challengeId": challengeId,
+            },
+            reason: "wrongFlag",
+          });
+
+          reply({
+            challengeId,
+            correct: false,
+            hack: true,
+            message: failed
+              ? `Wrong flag. Hack failed: you paid ${failed.penalty} coins.`
+              : "This hack is already over.",
+          }, Boolean(failed));
+
+          return;
+        }
+
+        // One try: a wrong flag on a free territory ends the challenge, no capture.
         if (!result.correct) {
-          reply({ challengeId, correct: false, message: result.message }, true);
+          const failed = await failChallenge(io, room, socket.user._id, challengeId);
+
+          reply({
+            challengeId,
+            correct: false,
+            message: failed
+              ? "Wrong flag. Challenge failed: no capture this time."
+              : "This challenge is already over.",
+          }, failed);
 
           return;
         }

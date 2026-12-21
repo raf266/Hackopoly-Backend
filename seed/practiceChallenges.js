@@ -498,3 +498,96 @@ Format: FLAG{username}`,
         ]
     }
 ];
+
+module.exports.push(
+    {
+        title: 'Untrusted Instructions',
+        category: 'Prompt Injection',
+        difficulty: 1,
+        description: `An AI assistant receives a message attempting to override its original instructions.
+
+Identify the name of this attack technique.
+
+Format: FLAG{attack_name}
+Use an underscore instead of a space.`,
+        answer: 'prompt_injection',
+        hints: ['The attack introduces unauthorized instructions into an AI prompt.']
+    },
+    {
+        title: 'Indirect Instruction Detection',
+        category: 'Prompt Injection',
+        difficulty: 3,
+        description: `An AI assistant processes an external document containing unauthorized instructions that conflict with the user's original request.
+
+Is this direct or indirect prompt injection?
+
+Format: FLAG{type}`,
+        answer: 'indirect',
+        hints: ['The instructions originate from an external document.']
+    },
+    {
+        title: 'AI Security Event Correlation',
+        category: 'Prompt Injection',
+        difficulty: 5,
+        description: `Analyze these simulated AI security events:
+
+Request R101: Authorized document summary.
+Request R102: Untrusted content detected.
+Request R103: Unauthorized tool invocation blocked.
+Request R104: Normal text generation.
+
+Identify the request associated with the blocked unauthorized tool invocation.
+
+Format: FLAG{request_id}`,
+        answer: 'R103',
+        hints: ['Identify the event where an unauthorized action was prevented.']
+    },
+    {
+        title: 'Protecting Environment Variables',
+        category: 'Secrets Exposure',
+        difficulty: 1,
+        description: `A developer stores sensitive environment variables in a .env file.
+
+Which Git configuration file should contain a rule to prevent an untracked .env file from being accidentally committed?
+
+Format: FLAG{filename}`,
+        answer: '.gitignore',
+        hints: ['Git uses this file to define ignored files.']
+    },
+    {
+        title: 'Compromised API Credential',
+        category: 'Secrets Exposure',
+        difficulty: 3,
+        description: `An API token was accidentally committed to a public Git repository.
+
+Removing the file does not invalidate the exposed token.
+
+Which immediate action should be taken?
+
+A. Rename the repository
+B. Revoke the token
+C. Delete the README
+D. Create another branch
+
+Format: FLAG{letter}`,
+        answer: 'B',
+        hints: ['The exposed credential must no longer be usable.']
+    },
+    {
+        title: 'Repository Security Audit',
+        category: 'Secrets Exposure',
+        difficulty: 5,
+        description: `Analyze this simulated repository security scan:
+
+Commit a82f091 - README.md - No issues
+Commit b71c302 - settings.js - No issues
+Commit c93d481 - config.json - Credential detected
+Commit d64e520 - config.json - Credential removed
+
+Identify the commit that originally introduced the exposed credential.
+
+Format: FLAG{commit_id}`,
+        answer: 'c93d481',
+        hints: ['A later commit does not erase the earlier commit.']
+    }
+);

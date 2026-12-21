@@ -17,7 +17,6 @@ const registerTurnHandlers = require("./turnHandlers");
 const registerTerritoryHandlers = require("./territoryHandlers"); // Member 4
 const { resendChallenge } = registerTerritoryHandlers;
 const registerDefenseHandlers = require("./defenseHandlers");
-const registerSuddenDeathHandlers = require("./suddenDeathHandlers");
 // const registerCardHandlers = require("./cardHandlers");           // Member 1
 // const registerChatHandlers = require("./chatHandlers");           // Member 2
 
@@ -83,7 +82,6 @@ function registerSocketHandlers(io) {
     registerTurnHandlers(io, socket);
     registerTerritoryHandlers(io, socket);
     registerDefenseHandlers(io, socket);
-    registerSuddenDeathHandlers(io, socket);
     // registerCardHandlers(io, socket);
     // registerChatHandlers(io, socket);
 

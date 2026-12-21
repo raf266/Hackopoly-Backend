@@ -11,7 +11,7 @@ router.get("/", verifyToken, async (req, res) => {
       req.user._id || req.user.userId || req.user.id;
     const players = await User.find({})
 
-      .select("_id username xp rank stats.wins avatarColor avatarToken")
+      .select("_id username xp stats.wins avatarColor avatarToken")
       .sort({ xp: -1, "stats.wins": -1 })
       .limit(100)
 

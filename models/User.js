@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { rankFor } = require("../utils/ranks");
 
 const userSchema = new mongoose.Schema(
   {
@@ -18,10 +19,6 @@ const userSchema = new mongoose.Schema(
         default: 0,
       min: 0
 
-    },
-    rank:{
-          type: String,
-      default: "Beginner"
     },
         stats: {
       wins: {
@@ -55,6 +52,12 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+// The rank always follows the XP, so it is worked out instead of saved.
+// Queries that read rank must select xp.
+userSchema.virtual("rank").get(function () {
+  return rankFor(this.xp);
+});
 
 userSchema.set("toJSON", {
   transform: (document, returnedObject) => {

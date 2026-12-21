@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { nextRankXp } = require("../utils/ranks");
 const verifyToken = require("../middleware/verifyToken");
 
 const router = express.Router();
@@ -18,7 +19,7 @@ router.get("/:id", verifyToken, async (req, res) => {
     }
 
     const user = await User.findById(id).select(
-      "username xp rank stats achievements avatarColor avatarToken"
+      "username xp stats achievements avatarColor avatarToken"
     );
 
     if (!user) {
@@ -34,17 +35,10 @@ router.get("/:id", verifyToken, async (req, res) => {
       ? 0
       : Math.round((wins / games) * 100);
 
-    const rankLimits = {
-      Beginner: 500,
-      Novice: 1000,
-      Intermediate: 2000,
-      Advanced: 3000,
-      Expert: 5000
-    };
-
-    const nextRankXp = rankLimits[user.rank] || 5000;
+    const goalXp = nextRankXp(user.xp);
+    // round down: 100% only once the rank is reached
     const progressPercent = Math.min(
-      Math.round((user.xp / nextRankXp) * 100),
+      Math.floor((user.xp / goalXp) * 100),
       100
     );
 
@@ -55,7 +49,7 @@ router.get("/:id", verifyToken, async (req, res) => {
       xp: user.xp,
       avatarColor: user.avatarColor,
       avatarToken: user.avatarToken,
-      nextRankXp,
+      nextRankXp: goalXp,
       progressPercent,
       stats: {
         wins,

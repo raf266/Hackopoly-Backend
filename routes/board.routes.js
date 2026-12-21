@@ -10,7 +10,7 @@ router.get("/", verifyToken, async (req, res) => {
     const userId = req.user._id || req.user.id;
 
     const user = await User.findById(userId).select(
-      "username xp rank stats"
+      "username xp stats"
     );
 
     if (!user) {

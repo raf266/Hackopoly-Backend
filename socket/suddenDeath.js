@@ -59,6 +59,7 @@ async function startSecondAttempt(io, room, challenge) {
             _id: room._id,
             status: "suddenDeath",
             "suddenDeath.attempt": 1,
+            "suddenDeath.winner": null, // someone already won: no second attempt
         },
         {
             $set: {

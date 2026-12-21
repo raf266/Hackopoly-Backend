@@ -484,13 +484,14 @@ function registerTerritoryHandlers(io, socket) {
             challengeId
           );
 
-          socket.emit("challenge:result", {
+          // reply answers the callback too, so the pop-up doesn't hang on "Validating..."
+          reply({
             challengeId,
-            correct: true,
+            correct: winResult.won,
             suddenDeath: true,
             won: winResult.won,
             message: winResult.message,
-          });
+          }, true);
 
           return;
         }

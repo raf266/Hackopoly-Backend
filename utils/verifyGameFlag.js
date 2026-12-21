@@ -85,6 +85,24 @@ const verifyGameFlag = async (
         return validation;
     }
 
+    // One try per challenge. A normal or hack challenge closes after
+    // its one flag; Sudden Death stays open, so check past submissions.
+    if (validation.suddenDeath) {
+        const tried = await Submission.exists({
+            gameId: room._id,
+            userId: userId,
+            challengeId: challengeId
+        });
+
+        if (tried) {
+            return {
+                valid: false,
+                status: 409,
+                message: 'You already used your one try on this challenge'
+            };
+        }
+    }
+
     const challenge = await Challenge.findById(challengeId)
         .select('+flagHash');
 
@@ -150,7 +168,7 @@ const verifyGameFlag = async (
         currentTurn: room.currentTurn,
         message: correct
             ? 'Correct flag!'
-            : 'Incorrect flag. Try again.'
+            : 'Wrong flag.'
     };
 };
 

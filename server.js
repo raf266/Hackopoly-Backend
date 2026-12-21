@@ -21,10 +21,17 @@ const territoryRoutes = require('./routes/territory.routes.js')
 const challengeRoutes = require('./routes/challenge.routes')
 
 
+// The sites allowed to call this server. CLIENT_URL can list several, separated by commas
+// (e.g. localhost and a public VS Code tunnel)
+const clientUrls = (process.env.CLIENT_URL || 'http://localhost:5173')
+    .split(',')
+    .map((url) => url.trim().replace(/\/$/, ''))
+    .filter(Boolean)
+
 // Middleware
 app.use(
     cors({
-        origin: process.env.CLIENT_URL || 'http://localhost:5173',
+        origin: clientUrls,
     })
 );
 app.use(express.json())
@@ -48,7 +55,7 @@ app.use('/challenges', challengeRoutes)
 // Socket.IO shares the same HTTP server (and port) as Express
 const server = http.createServer(app)
 const io = new Server(server, {
-    cors: { origin: process.env.CLIENT_URL || 'http://localhost:5173' },
+    cors: { origin: clientUrls },
 })
 registerSocketHandlers(io)
 

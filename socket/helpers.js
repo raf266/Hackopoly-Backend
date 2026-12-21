@@ -18,6 +18,27 @@ async function emitGameState(io, code) {
   return room;
 }
 
+// Send a challenge privately to the player it was assigned to.
+// A hack (Pay or Hack) also says kind "hack", whose territory it is and its defense level.
+function emitChallenge(io, userId, { challenge, territoryIndex, expiresAt, kind = "capture", owner = null, defenseLevel = null }) {
+  io.to(userChannel(userId)).emit("challenge:open", {
+    challenge: {
+      _id: challenge._id,
+      title: challenge.title,
+      description: challenge.description,
+      category: challenge.category,
+      difficulty: challenge.difficulty,
+      hints: challenge.hints,
+      files: challenge.files,
+    },
+    territoryIndex,
+    expiresAt,
+    kind,
+    owner,
+    defenseLevel,
+  });
+}
+
 // ids of the users connected to a game, each listed once even with two tabs open
 function onlineUserIds(io, code) {
   const socketIds = io.sockets.adapter.rooms.get(gameChannel(code)) || [];
@@ -52,6 +73,7 @@ module.exports = {
   gameChannel,
   userChannel,
   emitGameState,
+  emitChallenge,
   onlineUserIds,
   emitOffline,
   isPlayerIn,

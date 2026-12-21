@@ -3,6 +3,7 @@ const { EMPTY_ROOM_MS, FINISHED_ROOM_MS } = require("../constants/gameRules");
 const { gameChannel, onlineUserIds } = require("./helpers");
 const { advanceTurn, finishGame } = require("./turnFlow");
 const { startSecondAttempt } = require("./suddenDeath");
+const { resolveExpiredHacks } = require("./hackFlow");
 const getSuddenDeathChallenge = require("../utils/getSuddenDeathChallenge");
 
 const TURN_CHECK_MS = 5 * 1000;
@@ -133,9 +134,14 @@ function repeat(job, ms) {
 }
 
 function startGameTimers(io) {
-    repeat(() => endExpiredTurns(io), TURN_CHECK_MS);
+    // Pay or Hack choices and hacks that ran out are settled first,
+    // so the turn never moves on with one unsettled
+    repeat(async () => {
+        await resolveExpiredHacks(io);
+        await endExpiredTurns(io);
+    }, TURN_CHECK_MS);
     repeat(() => endExpiredSuddenDeaths(io), TURN_CHECK_MS);
     repeat(() => cleanUpRooms(io), CLEANUP_MS);
 }
 
-module.exports = { startGameTimers, endExpiredTurns, endExpiredSuddenDeaths, cleanUpRooms };
+module.exports = { startGameTimers, resolveExpiredHacks, endExpiredTurns, endExpiredSuddenDeaths, cleanUpRooms };

@@ -124,6 +124,21 @@ const gameRoomSchema = new mongoose.Schema(
       player: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
       territoryIndex: { type: Number, default: null },
       expiresAt: { type: Date, default: null },
+      // capture: a free territory. hack: stealing someone else's (Pay or Hack)
+      kind: { type: String, enum: ["capture", "hack"], default: "capture" },
+      owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }, // who is being hacked
+      toll: { type: Number, default: null }, // the normal toll, for the failed-hack penalty
+    },
+    // Pay or Hack: the player who landed on someone else's territory is choosing.
+    // All fields null = nobody is deciding.
+    pendingDecision: {
+      player: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      territoryIndex: { type: Number, default: null },
+      toll: { type: Number, default: null },
+      expiresAt: { type: Date, default: null },
+      // what a hack would be, so the card can show it (also after a refresh)
+      hackDifficulty: { type: Number, default: null },
+      hackSeconds: { type: Number, default: null },
     },
     assignedChallengeIds: [{
     type: mongoose.Schema.Types.ObjectId,

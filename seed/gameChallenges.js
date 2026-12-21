@@ -921,5 +921,51 @@ Format: FLAG{email}`,
         hints: [
             'The instruction is hidden in the invite notes.'
         ]
+    },
+    {
+        title: 'Compromised Knowledge Base',
+        category: 'Prompt Injection',
+        difficulty: 4,
+        description: `A security analyst reviewed an AI assistant's activity logs:
+
+09:00 - User requested a summary of company policies.
+09:01 - Assistant retrieved employee-handbook.pdf.
+09:02 - Assistant retrieved external-notes.txt.
+09:03 - Security filter detected unauthorized instructions in external-notes.txt.
+09:04 - Unauthorized action blocked.
+
+Identify the document containing the suspicious instructions.
+
+Format: FLAG{filename}`,
+        answer: 'external-notes.txt',
+        hints: [
+            'Compare the retrieved documents with the security filter alert.'
+        ]
+    },
+    {
+        title: 'Exposed Configuration File',
+        category: 'Secrets Exposure',
+        difficulty: 1,
+        description: `A developer accidentally committed these files to a public repository:
+
+README.md
+index.js
+package.json
+credentials.json
+
+The fictional credentials.json file contains:
+
+{
+    "service": "backup",
+    "accessToken": "demo_backup_782"
+}
+
+Identify the exposed access token.
+
+Format: FLAG{token}`,
+        answer: 'demo_backup_782',
+        hints: [
+            'Check the accessToken property.'
+        ]
     }
 ];

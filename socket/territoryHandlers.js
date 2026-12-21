@@ -7,59 +7,23 @@ const checkFlagRateLimit = require("../utils/socketRateLimiter");
 const verifyGameFlag = require("../utils/verifyGameFlag");
 
 const {
-  gameChannel,
   userChannel,
   emitGameState,
+  emitChallenge,
   isPlayerIn,
 } = require("./helpers");
 
-const {
-  TOLL_PERCENTAGE,
-  MINIMUM_TOLL,
-  BOARD_LAYOUT,
-} = require("../constants/gameRules");
+const { BOARD_LAYOUT } = require("../constants/gameRules");
 const { triggerSecurityEvent, sendToQuarantine } = require("./specialSquares");
-const { endTurnSoon, finishGame } = require("./turnFlow");
-// Challenge difficulty for each territory number (its boardIndex)
-const TERRITORY_DIFFICULTIES = {
-  0: 1,
-  1: 1,
-  2: 2,
-  3: 2,
-  4: 3,
-  5: 3,
-  6: 3,
-  7: 4,
-  8: 4,
-  9: 5,
-  10: 4, // AI Core
-  11: 1, // Git Repository
-};
-
-// Calculate the toll for an owned territory
-function calculateToll(territoryValue) {
-  return Math.max(
-    MINIMUM_TOLL,
-    Math.ceil(territoryValue * TOLL_PERCENTAGE)
-  );
-}
-
-// Send a challenge privately to the player it was assigned to
-function emitChallenge(io, userId, { challenge, territoryIndex, expiresAt }) {
-  io.to(userChannel(userId)).emit("challenge:open", {
-    challenge: {
-      _id: challenge._id,
-      title: challenge.title,
-      description: challenge.description,
-      category: challenge.category,
-      difficulty: challenge.difficulty,
-      hints: challenge.hints,
-      files: challenge.files,
-    },
-    territoryIndex,
-    expiresAt,
-  });
-}
+const { NO_CHALLENGE, endTurnSoon, finishGame } = require("./turnFlow");
+// the difficulty table and the toll live in utils/territoryRules.js (shared with Pay or Hack)
+const { TERRITORY_DIFFICULTIES } = require("../utils/territoryRules");
+const {
+  landOnOwnedTerritory,
+  chooseToll,
+  chooseHack,
+  stealTerritory,
+} = require("./hackFlow");
 
 // Send a returning player their open challenge again
 async function resendChallenge(io, room, userId) {
@@ -82,6 +46,9 @@ async function resendChallenge(io, room, userId) {
     challenge,
     territoryIndex: pending.territoryIndex,
     expiresAt: pending.expiresAt,
+    kind: pending.kind || "capture",
+    owner: pending.owner,
+    defenseLevel: room.territories[pending.territoryIndex]?.defenseLevel ?? null,
   });
 }
 
@@ -129,42 +96,15 @@ async function handleLanding(io, room, playerIndex) {
     return;
   }
 
-  // Case 2: Another player owns this territory
+  // Case 2: Another player owns this territory: Pay or Hack (socket/hackFlow.js).
+  // The player chooses, or pays the toll straight away when a hack isn't possible.
   if (territoryState.owner) {
-    const ownerIndex = room.players.findIndex(
-      (p) => String(p.user) === String(territoryState.owner)
-    );
-
-    if (ownerIndex === -1) return;
-
-    const toll = calculateToll(territory.value);
-
-    if (player.coins < toll) {
-      io.to(userChannel(player.user)).emit("territory:error", {
-        message: "You do not have enough coins to pay this toll.",
-        requiredCoins: toll,
-        availableCoins: player.coins,
-      });
-
-      return;
-    }
-
-    // Atomically transfer coins between the players
-    const updatedRoom = await GameRoom.findOneAndUpdate(
-      {
-        _id: room._id,
-        [`territories.${territoryIndex}.owner`]: territoryState.owner,
-        [`players.${playerIndex}.coins`]: { $gte: toll },
-      },
-      {
-        $inc: {
-          [`players.${playerIndex}.coins`]: -toll,
-          [`players.${ownerIndex}.coins`]: toll,
-        },
-      },
-      {
-        returnDocument: "after",
-      }
+    const updatedRoom = await landOnOwnedTerritory(
+      io,
+      room,
+      playerIndex,
+      territoryIndex,
+      territory
     );
 
     if (!updatedRoom) {
@@ -277,6 +217,7 @@ async function captureTerritory(
       turnRolled: true,
       [`players.${playerIndex}.user`]: userId,
       [`territories.${territoryIndex}.owner`]: null,
+      "pendingChallenge.kind": { $ne: "hack" },
       "pendingChallenge.challengeId": challengeId,
       "pendingChallenge.player": userId,
       "pendingChallenge.territoryIndex": territoryIndex,
@@ -285,12 +226,7 @@ async function captureTerritory(
     {
       $set: {
         [`territories.${territoryIndex}.owner`]: userId,
-        pendingChallenge: {
-          challengeId: null,
-          player: null,
-          territoryIndex: null,
-          expiresAt: null,
-        },
+        pendingChallenge: NO_CHALLENGE,
       },
       $inc: {
         [`players.${playerIndex}.coins`]: territory.value,
@@ -495,10 +431,16 @@ function registerTerritoryHandlers(io, socket) {
           return;
         }
 
-        // Normal challenge: capture the territory only
-        // if the submitted flag is correct.
-        if (result.correct) {
-          const captureResult = await captureTerritory(
+        // A wrong flag just says so: the player keeps trying until the timer runs out.
+        if (!result.correct) {
+          reply({ challengeId, correct: false, message: result.message }, true);
+
+          return;
+        }
+
+        // Pay or Hack: a correct hack flag steals the territory.
+        if (room.pendingChallenge?.kind === "hack") {
+          const stolen = await stealTerritory(
             io,
             room,
             socket.user._id,
@@ -506,24 +448,42 @@ function registerTerritoryHandlers(io, socket) {
             result
           );
 
-          if (!captureResult.success) {
-            reply({
-              challengeId,
-              correct: false,
-              message: captureResult.message,
-            });
+          reply({
+            challengeId,
+            correct: stolen.success,
+            hack: true,
+            reward: stolen.reward,
+            message: stolen.success
+              ? `Hacked! The territory is yours, plus ${stolen.reward} coins.`
+              : stolen.message,
+          }, stolen.success);
 
-            return;
-          }
+          return;
         }
 
-        // Send the result to the submitting player
+        // Normal challenge: the flag is correct, capture the territory.
+        const captureResult = await captureTerritory(
+          io,
+          room,
+          socket.user._id,
+          challengeId,
+          result
+        );
+
+        if (!captureResult.success) {
+          reply({
+            challengeId,
+            correct: false,
+            message: captureResult.message,
+          });
+
+          return;
+        }
+
         reply({
           challengeId,
-          correct: result.correct,
-          message: result.correct
-            ? "Correct flag! Territory captured."
-            : result.message,
+          correct: true,
+          message: "Correct flag! Territory captured.",
         }, true);
       } catch (error) {
         console.error("Error submitting challenge flag:", error);
@@ -536,6 +496,48 @@ function registerTerritoryHandlers(io, socket) {
       }
     }
   );
+
+  // Pay or Hack: the player who landed on someone else's territory chooses.
+  // Both clear the decision in the same update, so only one choice is applied.
+  async function loadDecision(callback) {
+    const code = socket.data.code;
+    const room = code && (await GameRoom.findOne({ code }));
+
+    if (!room || !isPlayerIn(room, socket.user._id)) {
+      callback?.({ ok: false, error: "Game not found or you are not a member." });
+      return null;
+    }
+    if (String(room.pendingDecision?.player) !== String(socket.user._id)) {
+      callback?.({ ok: false, error: "You have nothing to decide." });
+      return null;
+    }
+    return room;
+  }
+
+  socket.on("territory:payToll", async (_data, callback) => {
+    try {
+      const room = await loadDecision(callback);
+      if (!room) return;
+
+      const updated = await chooseToll(io, room, socket.user._id);
+      callback?.(updated ? { ok: true } : { ok: false, error: "Already decided." });
+    } catch (error) {
+      console.error("Error paying the toll:", error);
+      callback?.({ ok: false, error: "Could not pay the toll." });
+    }
+  });
+
+  socket.on("territory:hack", async (_data, callback) => {
+    try {
+      const room = await loadDecision(callback);
+      if (!room) return;
+
+      callback?.(await chooseHack(io, room, socket.user._id));
+    } catch (error) {
+      console.error("Error starting the hack:", error);
+      callback?.({ ok: false, error: "Could not start the hack." });
+    }
+  });
 }
 
 module.exports = registerTerritoryHandlers;

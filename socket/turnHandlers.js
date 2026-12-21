@@ -17,6 +17,7 @@ const {
 } = require("./helpers");
 
 const { handleLanding } = require("./territoryHandlers");
+const { payHackPenalty } = require("./hackFlow");
 
 const {
     NO_CHALLENGE,
@@ -225,7 +226,12 @@ function registerTurnHandlers(io, socket) {
 
             const landed = await GameRoom.findById(room._id);
 
-            if (landed && !landed.pendingChallenge?.challengeId) {
+            // nothing left to do: no challenge open and no Pay or Hack choice to make
+            if (
+                landed &&
+                !landed.pendingChallenge?.challengeId &&
+                !landed.pendingDecision?.player
+            ) {
                 const drewCard =
                     BOARD_LAYOUT[newPosition].type === "event";
 
@@ -282,6 +288,13 @@ function registerTurnHandlers(io, socket) {
                 });
             }
 
+            if (room.pendingDecision?.player) {
+                return callback?.({
+                    ok: false,
+                    error: "Choose first: pay the toll or hack",
+                });
+            }
+
             const pending = room.pendingChallenge;
 
             if (
@@ -321,6 +334,30 @@ function registerTurnHandlers(io, socket) {
 
             if (error) {
                 return callback?.({ ok: false, error });
+            }
+
+            // giving up a hack (Pay or Hack) costs double the toll
+            if (
+                room.pendingChallenge?.kind === "hack" &&
+                String(room.pendingChallenge.player) === String(socket.user._id)
+            ) {
+                const penalised = await payHackPenalty(io, room, {
+                    guard: { "pendingChallenge.player": socket.user._id },
+                    reason: "gaveUp",
+                });
+
+                if (!penalised) {
+                    return callback?.({
+                        ok: false,
+                        error: "You have no open challenge",
+                    });
+                }
+
+                io.to(gameChannel(room.code)).emit("challenge:gaveUp", {
+                    userId: socket.user._id,
+                });
+
+                return callback?.({ ok: true });
             }
 
             const updated = await GameRoom.findOneAndUpdate(

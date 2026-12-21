@@ -63,7 +63,8 @@ async function endExpiredSuddenDeaths(io) {
             }
 
             await finishGame(io, room, "draw", {
-                guard: { "suddenDeath.attempt": attempt },
+                // not if someone just claimed the win (that finishes the game in a second step)
+                guard: { "suddenDeath.attempt": attempt, "suddenDeath.winner": null },
             });
         } catch (err) {
             console.log(`Sudden Death timeout failed for ${room.code}:`, err);

@@ -19,7 +19,7 @@ const profile=require('./routes/profile.route.js')
 const GameRoomRoutes = require('./routes/gameRoom.routes.js')
 const territoryRoutes = require('./routes/territory.routes.js')
 const challengeRoutes = require('./routes/challenge.routes')
-
+const adminRoutes = require("./routes/admin.routes.js");
 
 // The sites allowed to call this server. CLIENT_URL can list several, separated by commas
 // (e.g. localhost and a public VS Code tunnel)
@@ -45,6 +45,7 @@ app.use('/dashboard',boardRoutes)
 app.use('/leaderboard',leaderBoard)
 app.use("/users", matchHistory)
 app.use('/profile',profile)
+app.use("/api/admin", adminRoutes)
 
 
 app.use('/gameRoom', GameRoomRoutes)

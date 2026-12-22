@@ -19,7 +19,7 @@ router.get("/:id", verifyToken, async (req, res) => {
     }
 
     const user = await User.findById(id).select(
-      "username xp stats achievements avatarColor avatarToken"
+      "username xp stats avatarColor avatarToken"
     );
 
     if (!user) {
@@ -56,8 +56,7 @@ router.get("/:id", verifyToken, async (req, res) => {
         games,
         solves: user.stats?.solves || 0,
         winRate
-      },
-      achievements: user.achievements || []
+      }
     });
   } catch (error) {
     console.error("Profile error:", error);

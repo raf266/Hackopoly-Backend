@@ -46,7 +46,7 @@ const TIE_BREAK_RULES = [
 ];
 
 // How long a player has to roll
-const TURN_MS = 60 * 1000;
+const TURN_MS = 30 * 1000;
 // The turn ends on its own once the player is done (landed, solved the flag, gave up):
 // this pause lets everyone see what happened before the next player goes
 const AUTO_END_MS = 2500;

@@ -12,6 +12,8 @@ const {
   UPGRADE_COST_PER_LEVEL,
 } = require("../constants/gameRules");
 
+const { newTurnDeadline } = require("./turnFlow");
+
 // Register defense upgrade socket events
 function registerDefenseHandlers(io, socket) {
   socket.on(
@@ -114,12 +116,18 @@ function registerDefenseHandlers(io, socket) {
           });
         }
 
+        // Before the roll, an upgrade restarts the roll timer, so upgrading never
+        // eats into the time to roll. Once the dice are rolled the deadline belongs
+        // to the landing or the challenge, so it is left alone.
+        const restartTimer = !room.turnRolled;
+
         // Atomically deduct coins and increase defense level
         const updatedRoom = await GameRoom.findOneAndUpdate(
           {
             _id: room._id,
             status: "active",
             currentTurn: room.currentTurn,
+            turnRolled: room.turnRolled,
             [`players.${playerIndex}.user`]: socket.user._id,
             [`players.${playerIndex}.coins`]: {
               $gte: UPGRADE_COST_PER_LEVEL,
@@ -134,6 +142,7 @@ function registerDefenseHandlers(io, socket) {
                 -UPGRADE_COST_PER_LEVEL,
               [`territories.${territoryIndex}.defenseLevel`]: 1,
             },
+            ...(restartTimer && { $set: { turnEndsAt: newTurnDeadline() } }),
           },
           {
             returnDocument: "after",

@@ -2,7 +2,7 @@ const router = require("express").Router();
 
 const verifyToken = require("../middleware/verifyToken");
 const isAdmin = require("../middleware/isAdmin");
-const crypto = require("crypto");
+const { hashFlag } = require("../utils/flags");
 const User = require("../models/User");
 const GameRoom = require("../models/GameRoom");
 const Challenge = require("../models/Challenge");
@@ -91,12 +91,8 @@ router.post("/challenges", verifyToken, isAdmin, async (req, res) => {
         message: "A flag is required for a non-dynamic challenge"
       });
     }
-    const flagHash = dynamicFlag
-      ? undefined
-      : crypto
-          .createHash("sha256")
-          .update(flag.trim())
-          .digest("hex");
+    // the same bcrypt hash the seeds use, so the game's verifyFlag accepts the answer
+    const flagHash = dynamicFlag ? undefined : await hashFlag(flag);
     const challenge = await Challenge.create({
       title: title.trim(),
       description: description.trim(),
@@ -124,6 +120,9 @@ router.post("/challenges", verifyToken, isAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error(error);
+    if (error.message === "Flag is too long" || error.message === "Invalid flag") {
+      return res.status(400).json({ message: error.message });
+    }
     if (error.name === "ValidationError") {
       return res.status(400).json({
         message: "Invalid challenge data"

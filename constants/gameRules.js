@@ -6,7 +6,7 @@ const MAX_ROUNDS = 10;
 
 const MIN_DEFENSE_LEVEL = 1;
 const MAX_DEFENSE_LEVEL = 5;
-const DEFENSE_VALUE_PER_LEVEL = 50;
+const DEFENSE_VALUE_PER_LEVEL = 100; // the same as UPGRADE_COST_PER_LEVEL, so an upgrade keeps your score level
 const UPGRADE_COST_PER_LEVEL = 100;
 
 // The board: 16 squares, clockwise from Start. Corners are Start, Quarantine,

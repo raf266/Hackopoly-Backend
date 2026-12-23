@@ -8,10 +8,10 @@ This repository contains the Node.js, Express and MongoDB backend. It provides R
 
 ## Related Links
 
+- **Live Demo:** [Play Hackopoly](https://hackopoly-frontend.onrender.com)
 - **Backend repository:** [Hackopoly-Backend](https://github.com/raf266/Hackopoly-Backend)
 - **Frontend repository:** [Hackopoly-Frontend](https://github.com/raf266/Hackopoly-Frontend)
-- **Backend API (local):** http://localhost:3000
-- **Frontend application (local):** http://localhost:5173
+
 
 ## Technologies Used
 
@@ -155,16 +155,6 @@ The ERD illustrates the relationships between User, GameRoom, Challenge, Submiss
 
 A practice submission has no associated game room. Player and territory states are embedded in GameRoom; the underlying users, challenge documents and territory definitions are referenced by ObjectId.
 
-## API Base URL
-
-- Local development: `http://localhost:3000`
-- Production: configure the deployed backend URL when available.
-
-Protected HTTP routes require an Authorization header:
-
-```http
-Authorization: Bearer YOUR_JWT
-```
 
 ## Endpoints
 

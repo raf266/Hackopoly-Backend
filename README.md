@@ -8,7 +8,7 @@ This repository contains the Node.js, Express and MongoDB backend. It provides R
 
 ## Related Links
 
-- **Live Demo:** [Play Hackopoly](https://hackopoly-frontend.onrender.com)
+- **Live Demo:** [Play Hackopoly](https://hackopoly.netlify.app/)
 - **Backend repository:** [Hackopoly-Backend](https://github.com/raf266/Hackopoly-Backend)
 - **Frontend repository:** [Hackopoly-Frontend](https://github.com/raf266/Hackopoly-Frontend)
 
